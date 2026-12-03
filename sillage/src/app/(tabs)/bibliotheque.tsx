@@ -118,6 +118,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   tabs: { paddingVertical: 12 },
   dressing: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.dark, padding: 16, marginBottom: 14 },
-  dressingTitle: { fontFamily: fonts.serif, fontSize: 23, color: colors.white },
+  dressingTitle: { fontFamily: fonts.display, fontSize: 19, color: colors.white },
   dressingSub: { fontFamily: fonts.sans, fontSize: 12.5, color: '#BDBDBD', marginTop: 2 },
 });

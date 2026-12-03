@@ -4,7 +4,9 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FONT = os.path.join(ROOT, 'node_modules/@expo-google-fonts/cormorant-garamond/500Medium/CormorantGaramond_500Medium.ttf')
+FONT = os.path.join(ROOT, 'node_modules/@expo-google-fonts/jost/400Regular/Jost_400Regular.ttf')
+# Le S de Jost est plus grand que celui d'une police a empattements a taille egale.
+FONT_SCALE = 0.95
 INK = (18, 18, 18)
 CHAMPAGNE = (184, 155, 114)
 WHITE = (255, 255, 255)
@@ -13,7 +15,7 @@ WHITE = (255, 255, 255)
 def monogram(size, bg, fg, ring, scale=0.62, transparent=False):
     img = Image.new('RGBA', (size, size), (0, 0, 0, 0) if transparent else bg + (255,))
     d = ImageDraw.Draw(img)
-    font = ImageFont.truetype(FONT, int(size * scale))
+    font = ImageFont.truetype(FONT, int(size * scale * FONT_SCALE))
     text = 'S'
     box = d.textbbox((0, 0), text, font=font)
     w, h = box[2] - box[0], box[3] - box[1]

@@ -92,7 +92,7 @@ export default function BrandScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   hero: { alignItems: 'center', backgroundColor: colors.bg, paddingBottom: 26, paddingHorizontal: 24 },
-  name: { fontFamily: fonts.serif, fontSize: 36, color: colors.ink, marginTop: 14, textAlign: 'center' },
+  name: { fontFamily: fonts.displayLight, fontSize: 30, color: colors.ink, marginTop: 14, textAlign: 'center' },
   meta: { fontFamily: fonts.sans, fontSize: 13, letterSpacing: 0.8, color: colors.muted, marginTop: 4 },
   pct: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 1, color: colors.muted, alignSelf: 'flex-start' },
 });

@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   hero: { backgroundColor: colors.dark, padding: 18 },
   bubble: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginBottom: 14 },
-  bubbleText: { flex: 1, fontFamily: fonts.serif, fontSize: 21, lineHeight: 25, color: colors.white },
+  bubbleText: { flex: 1, fontFamily: fonts.display, fontSize: 17, lineHeight: 20, color: colors.white },
   input: {
     backgroundColor: '#2B2B2B',
     color: colors.white,

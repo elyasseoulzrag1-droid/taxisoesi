@@ -12,8 +12,6 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    CormorantGaramond_500Medium: require('@expo-google-fonts/cormorant-garamond/500Medium/CormorantGaramond_500Medium.ttf'),
-    CormorantGaramond_600SemiBold: require('@expo-google-fonts/cormorant-garamond/600SemiBold/CormorantGaramond_600SemiBold.ttf'),
     Jost_300Light: require('@expo-google-fonts/jost/300Light/Jost_300Light.ttf'),
     Jost_400Regular: require('@expo-google-fonts/jost/400Regular/Jost_400Regular.ttf'),
     Jost_500Medium: require('@expo-google-fonts/jost/500Medium/Jost_500Medium.ttf'),

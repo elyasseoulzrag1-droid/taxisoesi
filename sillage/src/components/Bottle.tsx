@@ -67,7 +67,7 @@ export function Bottle({ perfume, size = 120 }: Props) {
         fontSize={lh > 22 ? 8 : 6.5}
         fill={dark ? '#EDE6D6' : '#2A2A2A'}
         textAnchor="middle"
-        fontFamily="Georgia"
+        fontFamily="Jost_500Medium"
         letterSpacing={1}
       >
         {label}

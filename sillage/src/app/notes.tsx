@@ -59,7 +59,7 @@ export default function NotesPicker() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   dot: { width: 30, height: 30, borderRadius: 15, marginRight: 14 },
-  name: { fontFamily: fonts.serif, fontSize: 22, color: colors.ink },
+  name: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
   count: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted },
   check: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: colors.faint, alignItems: 'center', justifyContent: 'center' },
 });

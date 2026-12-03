@@ -35,7 +35,7 @@ export function Header({
           </Pressable>
         )}
       </View>
-      <Text style={[styles.headerTitle, !large && { fontSize: 26 }]} numberOfLines={1}>
+      <Text style={[styles.headerTitle, !large && { fontSize: 21 }]} numberOfLines={1}>
         {title}
       </Text>
       <View style={[styles.headerSide, { alignItems: 'flex-end' }]}>
@@ -146,7 +146,7 @@ export function PerfumeRow({ p, right, onPress, compact }: { p: Perfume; right?:
         <PerfumeArt perfume={p} size={compact ? 88 : 118} photoSize={compact ? 100 : 124} />
       </View>
       <View style={styles.rowBody}>
-        <Text style={[styles.rowName, compact && { fontSize: 25 }]} numberOfLines={2}>
+        <Text style={[styles.rowName, compact && { fontSize: 20, lineHeight: 24 }]} numberOfLines={2}>
           {p.name}
         </Text>
         <Text style={styles.rowBrand} numberOfLines={2}>
@@ -241,7 +241,7 @@ export const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   headerSide: { width: 56 },
-  headerTitle: { flex: 1, textAlign: 'center', fontFamily: fonts.serif, fontSize: 32, color: colors.ink },
+  headerTitle: { flex: 1, textAlign: 'center', fontFamily: fonts.displayLight, fontSize: 26, color: colors.ink },
   caps: { fontFamily: fonts.sans, fontSize: 13, letterSpacing: 1.6, color: colors.ink },
   sectionTitle: { fontFamily: fonts.sansMedium, fontSize: 15, letterSpacing: 3, color: colors.ink },
   sectionSub: { fontFamily: fonts.sansLight, fontSize: 13, letterSpacing: 2.5, color: colors.faint, marginTop: 4 },
@@ -266,14 +266,14 @@ export const styles = StyleSheet.create({
   rowCompact: { marginBottom: 0, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
   rowArt: { width: 112, height: 128, alignItems: 'center', justifyContent: 'center', backgroundColor: PHOTO_BG },
   rowBody: { flex: 1, paddingLeft: 14 },
-  rowName: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 31, color: colors.ink },
+  rowName: { fontFamily: fonts.display, fontSize: 23, lineHeight: 27, color: colors.ink },
   rowBrand: { fontFamily: fonts.sans, fontSize: 12.5, letterSpacing: 0.8, color: '#7A7A7A', marginTop: 4 },
   noteLabel: { fontFamily: fonts.sans, fontSize: 14, color: colors.ink, marginTop: 6, textAlign: 'center' },
-  gaugeLabel: { fontFamily: fonts.serif, fontSize: 20, color: colors.ink },
+  gaugeLabel: { fontFamily: fonts.display, fontSize: 16, color: colors.ink },
   gaugeHint: { fontFamily: fonts.sansLight, fontSize: 11, color: colors.faint, letterSpacing: 1 },
   gaugeEnds: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
   gaugeEnd: { fontFamily: fonts.sans, fontSize: 10.5, letterSpacing: 1.2, color: colors.muted },
   empty: { alignItems: 'center', paddingHorizontal: 36, paddingVertical: 48 },
-  emptyTitle: { fontFamily: fonts.serif, fontSize: 26, color: colors.ink, marginTop: 14, textAlign: 'center' },
+  emptyTitle: { fontFamily: fonts.display, fontSize: 21, color: colors.ink, marginTop: 14, textAlign: 'center' },
   emptyText: { fontFamily: fonts.sans, fontSize: 14, color: colors.muted, marginTop: 8, textAlign: 'center', lineHeight: 20 },
 });

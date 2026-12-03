@@ -21,8 +21,10 @@ export const colors = {
 };
 
 export const fonts = {
-  serif: 'CormorantGaramond_500Medium',
-  serifBold: 'CormorantGaramond_600SemiBold',
+  /** Titres, noms de parfums et chiffres mis en avant. */
+  display: 'Jost_400Regular',
+  /** Grands titres et grands chiffres. */
+  displayLight: 'Jost_300Light',
   sans: 'Jost_400Regular',
   sansLight: 'Jost_300Light',
   sansMedium: 'Jost_500Medium',

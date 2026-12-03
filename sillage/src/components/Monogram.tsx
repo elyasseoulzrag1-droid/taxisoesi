@@ -18,7 +18,7 @@ export function Monogram({ name, size = 72, dark }: { name: string; size?: numbe
         justifyContent: 'center',
       }}
     >
-      <Text style={{ fontFamily: fonts.serif, fontSize: size * 0.38, color: dark ? colors.white : colors.ink, letterSpacing: 1 }}>{initials(name)}</Text>
+      <Text style={{ fontFamily: fonts.display, fontSize: size * 0.32, color: dark ? colors.white : colors.ink, letterSpacing: 1 }}>{initials(name)}</Text>
     </View>
   );
 }
