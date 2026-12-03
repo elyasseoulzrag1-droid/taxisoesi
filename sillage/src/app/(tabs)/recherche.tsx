@@ -1,12 +1,20 @@
 import { router } from 'expo-router';
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Icon, type IconName } from '../../components/Icon';
 import { Monogram } from '../../components/Monogram';
 import { SearchField } from '../../components/SearchField';
 import { Header, PerfumeRow, SectionTitle } from '../../components/ui';
 import { getDb, search } from '../../lib/db';
 import { colors, fonts } from '../../lib/theme';
 import { plural } from '../../lib/text';
+
+const TOOLS: { icon: IconName; title: string; sub: string; href: string }[] = [
+  { icon: 'dupe', title: 'Trouver un dupe', sub: 'Moins cher, plus tenace', href: '/dupes' },
+  { icon: 'compare', title: 'Comparer', sub: 'Deux parfums côte à côte', href: '/comparer' },
+  { icon: 'chat', title: 'Sommelier', sub: 'Décrivez, je trouve', href: '/sommelier' },
+  { icon: 'layers', title: 'Layering', sub: 'Associer mes parfums', href: '/layering' },
+];
 
 export default function Recherche() {
   const db = getDb();
@@ -30,6 +38,21 @@ export default function Recherche() {
 
       {deferred.trim().length === 0 ? (
         <ScrollView contentContainerStyle={{ paddingVertical: 22, paddingHorizontal: 16 }} keyboardShouldPersistTaps="handled">
+          <SectionTitle>Outils</SectionTitle>
+          <View style={styles.tools}>
+            {TOOLS.map((t) => (
+              <Pressable
+                key={t.href}
+                style={({ pressed }) => [styles.tool, pressed && { opacity: 0.75 }]}
+                onPress={() => router.push(t.href as never)}
+                accessibilityLabel={t.title}
+              >
+                <Icon name={t.icon} size={26} />
+                <Text style={styles.toolTitle}>{t.title}</Text>
+                <Text style={styles.toolSub}>{t.sub}</Text>
+              </Pressable>
+            ))}
+          </View>
           <SectionTitle sub={`${db.perfumes.length.toLocaleString('fr-FR')} parfums · ${db.brands.length.toLocaleString('fr-FR')} maisons`}>
             Grandes maisons
           </SectionTitle>
@@ -84,6 +107,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   searchWrap: { backgroundColor: colors.bg, paddingHorizontal: 16, paddingBottom: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginBottom: 30 },
+  tool: { width: '48.5%', backgroundColor: colors.white, padding: 16, minHeight: 116 },
+  toolTitle: { fontFamily: fonts.serif, fontSize: 23, color: colors.ink, marginTop: 10 },
+  toolSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.muted, marginTop: 2 },
   cell: { alignItems: 'center', paddingVertical: 12 },
   cellName: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.inkSoft, marginTop: 8, textAlign: 'center', paddingHorizontal: 4 },
   label: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 2.2, color: colors.muted, marginBottom: 10 },

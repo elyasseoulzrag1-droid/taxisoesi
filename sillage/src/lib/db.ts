@@ -13,12 +13,17 @@ type RawPerfume = [
   conc: number,
   origin: number,
   texture: number,
+  frag?: RawFrag,
 ];
+/** Donnees Fragrantica : tete, coeur, fond, accords, parfumeurs, note x100, votes */
+type RawFrag = [top: number[], mid: number[], base: number[], accords: number[], perfumers: number[], rating: number, votes: number];
 interface RawDb {
   v: number;
   source: string;
   axes: string[];
   cats: { k: string; w: Record<string, number> }[];
+  accords?: { n: string; c: string; w: Record<string, number> }[];
+  perfumers?: string[];
   notes: RawNote[];
   fams: { n: string; w: Record<string, number> }[];
   subs: { n: string; w: Record<string, number> }[];
@@ -46,6 +51,25 @@ export interface NoteInfo {
   layer: 0 | 1 | 2;
   search: string;
   count: number;
+}
+
+export interface AccordInfo {
+  id: number;
+  name: string;
+  color: string;
+  /** Poids sur les 8 axes */
+  w: number[];
+}
+
+/** Donnees issues de Fragrantica (quand le parfum y a ete retrouve). */
+export interface FragInfo {
+  pyramid: [number[], number[], number[]];
+  /** Accords principaux, du plus marque au moins marque */
+  accords: number[];
+  perfumers: string[];
+  /** Note moyenne des membres, sur 5 */
+  rating: number;
+  votes: number;
 }
 
 export interface Brand {
@@ -76,6 +100,7 @@ export interface Perfume {
   notable: boolean;
   color: string;
   search: string;
+  frag: FragInfo | null;
 }
 
 export interface Traits {
@@ -84,12 +109,15 @@ export interface Traits {
   sillage: number;
   longevity: number;
   pyramid: [number[], number[], number[]];
+  /** Pyramide officielle (Fragrantica) ou estimee a partir des notes */
+  pyramidReal: boolean;
 }
 
 export interface Db {
   perfumes: Perfume[];
   notes: NoteInfo[];
   brands: Brand[];
+  accords: AccordInfo[];
   /** Vecteurs radar (8 valeurs 0..1 par parfum), a plat. */
   vecs: Float32Array;
   byKey: Map<string, number>;
@@ -116,6 +144,8 @@ export function getDb(): Db {
   const catWeights = raw.cats.map((c) => toAxisArray(c.w));
   const famWeights = raw.fams.map((f) => toAxisArray(f.w));
   const subWeights = raw.subs.map((s) => toAxisArray(s.w));
+  const accords: AccordInfo[] = (raw.accords ?? []).map((a, id) => ({ id, name: a.n, color: a.c, w: toAxisArray(a.w) }));
+  const perfumerNames = raw.perfumers ?? [];
 
   const notes: NoteInfo[] = raw.notes.map(([name, cat, color, layer], id) => ({
     id,
@@ -134,7 +164,7 @@ export function getDb(): Db {
   const acc = new Float32Array(N_AXES);
 
   for (let i = 0; i < n; i++) {
-    const [b, name, year, g, fam, sub, pnotes, conc, origin, texture] = raw.p[i];
+    const [b, name, year, g, fam, sub, pnotes, conc, origin, texture, rf] = raw.p[i];
     const brand = raw.brands[b];
     brandCounts[b]++;
 
@@ -146,6 +176,14 @@ export function getDb(): Db {
     }
     if (fam >= 0) for (let a = 0; a < N_AXES; a++) acc[a] += famWeights[fam][a];
     if (sub >= 0) for (let a = 0; a < N_AXES; a++) acc[a] += subWeights[sub][a];
+    // Les accords Fragrantica resument la perception d'ensemble : poids fort, decroissant avec le rang
+    if (rf) {
+      rf[3].forEach((aid, rank) => {
+        const w = accords[aid].w;
+        const k = 2.2 * ACCORD_RANK[rank];
+        for (let a = 0; a < N_AXES; a++) acc[a] += k * w[a];
+      });
+    }
     let max = 0;
     for (let a = 0; a < N_AXES; a++) if (acc[a] > max) max = acc[a];
     let top = 0;
@@ -177,6 +215,15 @@ export function getDb(): Db {
       notable: notable.has(b),
       color: pickColor(pnotes, raw, top, fam),
       search: normalize(`${brand} ${name}`),
+      frag: rf
+        ? {
+            pyramid: [rf[0], rf[1], rf[2]],
+            accords: rf[3],
+            perfumers: rf[4].map((x) => perfumerNames[x]),
+            rating: rf[5] / 100,
+            votes: rf[6],
+          }
+        : null,
     };
   }
 
@@ -190,9 +237,11 @@ export function getDb(): Db {
     search: normalize(name),
   }));
 
-  cache = { perfumes, notes, brands, vecs, byKey, families: raw.fams.map((f) => f.n), source: raw.source };
+  cache = { perfumes, notes, brands, accords, vecs, byKey, families: raw.fams.map((f) => f.n), source: raw.source };
   return cache;
 }
+
+const ACCORD_RANK = [1, 0.85, 0.7, 0.55, 0.45];
 
 function toAxisArray(w: Record<string, number>): number[] {
   const out = new Array(N_AXES).fill(0);
@@ -247,29 +296,45 @@ export function traitsOf(db: Db, p: Perfume): Traits {
   const season: Season = diff > 0.75 ? 'froides' : diff < -0.1 ? 'chaudes' : 'toutes';
   const usage: Usage = warmth > 2.1 || v[1] > 0.75 ? 'sortir' : fresh > warmth * 0.9 ? 'bureau' : 'tous';
 
-  const layers: [number[], number[], number[]] = [[], [], []];
-  for (const nid of p.notes) layers[db.notes[nid].layer].push(nid);
-  // Garantit au moins une note par etage quand c'est possible
-  if (layers[0].length === 0 && layers[1].length > 1) layers[0].push(layers[1].shift()!);
-  if (layers[1].length === 0 && layers[2].length > 1) layers[1].push(layers[2].shift()!);
-  if (layers[1].length === 0 && layers[0].length > 1) layers[1].push(layers[0].pop()!);
-  if (layers[2].length === 0 && layers[1].length > 1) layers[2].push(layers[1].pop()!);
+  const real = !!p.frag && p.frag.pyramid.some((l) => l.length > 0);
+  const layers: [number[], number[], number[]] = real
+    ? [[...p.frag!.pyramid[0]], [...p.frag!.pyramid[1]], [...p.frag!.pyramid[2]]]
+    : [[], [], []];
+  if (!real) {
+    for (const nid of p.notes) layers[db.notes[nid].layer].push(nid);
+    // Garantit au moins une note par etage quand c'est possible
+    if (layers[0].length === 0 && layers[1].length > 1) layers[0].push(layers[1].shift()!);
+    if (layers[1].length === 0 && layers[2].length > 1) layers[1].push(layers[2].shift()!);
+    if (layers[1].length === 0 && layers[0].length > 1) layers[1].push(layers[0].pop()!);
+    if (layers[2].length === 0 && layers[1].length > 1) layers[2].push(layers[1].pop()!);
+  }
 
-  const baseShare = p.notes.length ? layers[2].length / p.notes.length : 0.4;
+  const total = layers[0].length + layers[1].length + layers[2].length;
+  const baseShare = total ? layers[2].length / total : 0.4;
   const bonus = p.conc ? CONC_BONUS[p.conc] ?? 0 : 0;
   const clamp = (x: number) => Math.max(0.08, Math.min(0.95, x));
   const sillage = clamp(0.38 + 0.12 * diff + bonus + 0.06 * p.texture);
   const longevity = clamp(0.3 + 0.45 * baseShare + 0.06 * diff + bonus + 0.05 * p.texture);
 
-  return { season, usage, sillage, longevity, pyramid: layers };
+  return { season, usage, sillage, longevity, pyramid: layers, pyramidReal: real };
 }
 
 let descCache: string[] | null = null;
 export function descriptionOf(id: number): string {
   if (!descCache) {
-      descCache = require('../data/descriptions.json') as string[];
+    descCache = require('../data/descriptions.json') as string[];
   }
   return descCache[id] ?? '';
+}
+
+let fragCache: string[] | null = null;
+/** Adresse de la fiche Fragrantica, si le parfum provient de ce jeu de donnees. */
+export function fragranticaUrl(id: number): string | null {
+  if (!fragCache) {
+    fragCache = require('../data/fragrantica.json') as string[];
+  }
+  const path = fragCache[id];
+  return path ? `https://www.fragrantica.com/perfume/${path}.html` : null;
 }
 
 export interface SearchResult {
@@ -299,6 +364,7 @@ export function search(db: Db, query: string, limit = 60): SearchResult {
     if (p.search.startsWith(q)) s += 2;
     if (nameN.includes(q)) s += 2;
     if (p.notable) s += 1.5;
+    if (p.frag) s += Math.log10(1 + p.frag.votes) * 0.5;
     s -= nameN.length / 60;
     s += Math.max(0, p.year - 1990) / 200;
     scored.push({ p, s });

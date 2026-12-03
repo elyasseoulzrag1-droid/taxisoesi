@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
-"""Construit la base de parfums compacte de l'appli a partir du jeu de donnees ouvert
-`doevent/perfume` (Hugging Face, licence MIT, ~26 000 parfums).
+"""Construit la base de parfums compacte de l'appli a partir de deux jeux de donnees ouverts :
+
+- `doevent/perfume` (Hugging Face, licence MIT, ~26 000 parfums) : base de depart ;
+- "Fragrantica.com Fragrance Dataset" (Kaggle, CC BY-NC-SA 4.0, ~24 000 parfums), facultatif :
+  pyramides tete/coeur/fond, accords principaux, parfumeurs, notes des membres, lien Fragrantica.
 
 Usage :
-    python3 scripts/build_db.py chemin/vers/perfumes.jsonl
+    python3 scripts/build_db.py chemin/vers/perfumes.jsonl [chemin/vers/fra_cleaned.csv]
 
 Sorties :
-    src/data/perfumes.json  (marques, notes traduites, parfums)
+    src/data/perfumes.json      (marques, notes traduites, accords, parfums)
     src/data/descriptions.json  (textes des marques, charges a la demande)
+    src/data/fragrantica.json   (adresse de chaque fiche Fragrantica, chargee a la demande)
 """
+import csv
 import json
 import os
 import re
 import sys
-from collections import Counter
+import unicodedata
+from collections import Counter, defaultdict
+
+from frag_data import ACCORDS, BRAND_ALIASES, BRAND_NAMES, BRAND_RENAMES, FRAG_ALIASES, NEW_NOTES, ORIGIN_WORDS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, "src", "data")
@@ -510,7 +518,271 @@ def short_desc(text: str, limit: int = 280) -> str:
     return cut.rsplit(" ", 1)[0] + "…"
 
 
-def main(src: str):
+# ---------------------------------------------------------------------------
+# Fusion Fragrantica
+# ---------------------------------------------------------------------------
+for _k, _v in NEW_NOTES.items():
+    NOTES.setdefault(_k, _v)
+
+ORIGIN_RE = re.compile(r"^(?:(?:%s)\s+)+" % "|".join(re.escape(w) for w in ORIGIN_WORDS))
+SUFFIX_RE = re.compile(r"\s+(?:absolute|oil|essence|extract|co2|tincture|infusion)$")
+ACCORD_KEYS = list(ACCORDS.keys())
+RANK_W = [1.0, 0.8, 0.6, 0.45, 0.35]
+RICH_ACC = {"amber", "balsamic", "leather", "animalic", "oud", "tobacco", "vanilla", "mossy", "smoky", "warm spicy", "honey", "rum", "whiskey"}
+FRESH_ACC = {"citrus", "aquatic", "marine", "fresh", "ozonic", "green", "fresh spicy", "herbal", "mineral", "salty"}
+SMALL_ELISION = {"l", "d", "j", "qu"}
+
+
+def slug(text: str) -> str:
+    t = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", t.replace("&", " ")).strip("-")
+
+
+def brand_key(s: str) -> str:
+    s = re.sub(r"^(by|maison|parfums)-", "", s)
+    for _ in range(2):
+        s = re.sub(r"-(perfumes|parfums|parfum|perfume|fragrances|fragrance|london|paris|parfumeur-createur|cosmeticos|new-york|milano)$", "", s)
+    return s.replace("-", "")
+
+
+def name_key(s: str) -> str:
+    return slug(s).replace("-", "")
+
+
+def frag_note(raw: str):
+    r = raw.strip().lower()
+    if not r or r == "unknown":
+        return None
+    cands = [r, r.replace("-", " ")]
+    for c in list(cands):
+        stripped = SUFFIX_RE.sub("", ORIGIN_RE.sub("", c))
+        if stripped and stripped != c:
+            cands.append(stripped)
+    m = re.match(r"^(.*?)\s*\((.*)\)$", r)
+    if m:
+        cands += [m.group(2), m.group(1)]
+    for c in cands:
+        c = c.strip()
+        if c in FRAG_ALIASES:
+            return FRAG_ALIASES[c]
+        if c in NOTES:
+            return c
+        n = canon_note(c)
+        if n:
+            return n
+        if c.endswith("s") and c[:-1] in NOTES:
+            return c[:-1]
+    return None
+
+
+def title_from_slug(s: str, words: dict) -> str:
+    """Reconstitue un nom lisible a partir d'un identifiant Fragrantica (l-eau-d-issey -> L'Eau d'Issey)."""
+    toks = [t for t in s.split("-") if t]
+    out = []
+    i = 0
+    while i < len(toks):
+        t = toks[i]
+        if t == "s" and out:
+            out[-1] += "'s"
+            i += 1
+            continue
+        nxt = toks[i + 1] if i + 1 < len(toks) else None
+        if t in SMALL_ELISION and nxt and not nxt.isdigit():
+            out.append(t.capitalize() + "'" + pretty_word(nxt, words))
+            i += 2
+            continue
+        out.append(pretty_word(t, words))
+        i += 1
+    return fix_case(" ".join(out))
+
+
+def pretty_word(t: str, words: dict) -> str:
+    if len(t) >= 2 and re.fullmatch(r"(x{0,3})(ix|iv|v?i{0,3})", t):
+        return t.upper()  # chiffres romains : ii -> II
+    form = words.get(t)
+    if form and (form.isupper() and len(form) > 1 or any(c.isupper() for c in form[1:])):
+        return form
+    base = form.lower() if form else t
+    return base[:1].upper() + base[1:]
+
+
+def accord_family(accs):
+    fam, sub = Counter(), Counter()
+    for rank, a in enumerate(accs):
+        _, _, _, f, sb = ACCORDS[ACCORD_KEYS[a]]
+        if f:
+            fam[f] += RANK_W[rank]
+        if sb:
+            sub[sb] += RANK_W[rank]
+    fk = fam.most_common(1)[0][0] if fam else None
+    sk = next((k for k, _ in sub.most_common() if k != fk), None)
+    return fk, sk
+
+
+def accord_texture(accs):
+    top = [ACCORD_KEYS[a] for a in accs[:3]]
+    rich = sum(1 for a in top if a in RICH_ACC)
+    fresh = sum(1 for a in top if a in FRESH_ACC)
+    return 1 if rich > fresh else -1 if fresh > rich else 0
+
+
+def merge_fragrantica(csv_path, perfumes, descs, brands, brand_index, origins, origin_index, note_index):
+    """Enrichit les parfums existants et ajoute ceux qui manquent. Renvoie (urls, perfumers, stats)."""
+    rows = list(csv.DictReader(open(csv_path, encoding="cp1252", errors="replace"), delimiter=";"))
+    fam_keys = list(FAMILIES.keys())
+    sub_keys = list(SUBFAMILIES.keys())
+
+    words = {}
+    forms = defaultdict(Counter)
+    usable = re.compile(r"^[^\W\d_][\w.&-]*$")  # pas d'apostrophe ni de parenthese : "d'Une" ne doit pas donner "Dune"
+    for b in brands:
+        for w in b.split():
+            if usable.match(w):
+                forms[name_key(w)][w] += 1
+    for p in perfumes:
+        for w in p[1].split():
+            if usable.match(w):
+                forms[name_key(w)][w] += 1
+    for k, c in forms.items():
+        if k:
+            words[k] = c.most_common(1)[0][0]
+
+    bmap = {}
+    for i, b in enumerate(brands):
+        bmap.setdefault(brand_key(slug(b)), i)
+    by_name = {}
+    by_short = defaultdict(list)
+    for i, p in enumerate(perfumes):
+        k = name_key(p[1])
+        by_name.setdefault((p[0], k), i)
+        by_short[(p[0], re.sub(r"(19|20)\d\d$", "", k))].append(i)
+
+    urls = [""] * len(perfumes)
+    perfumers, perfumer_index = [], {}
+    used, seen = set(), set()
+    unmapped = Counter()
+    stats = Counter()
+
+    def note_ids(field):
+        out = []
+        for raw in field.split(","):
+            if not raw.strip():
+                continue
+            c = frag_note(raw)
+            if c is None:
+                unmapped[raw.strip().lower()] += 1
+                continue
+            idx = note_index[c]
+            if idx not in out:
+                out.append(idx)
+        return out
+
+    for r in rows:
+        url = r["url"].strip()
+        bslug, nslug = r["Brand"].strip(), r["Perfume"].strip()
+        if not bslug or not nslug or (bslug, nslug) in seen:
+            continue
+        seen.add((bslug, nslug))
+
+        top, mid, base = note_ids(r["Top"]), note_ids(r["Middle"]), note_ids(r["Base"])
+        mid = [n for n in mid if n not in top]
+        base = [n for n in base if n not in top and n not in mid]
+        all_notes = top + mid + base
+        if not all_notes:
+            stats["sans notes"] += 1
+            continue
+        accs = []
+        for k in ("mainaccord1", "mainaccord2", "mainaccord3", "mainaccord4", "mainaccord5"):
+            a = r[k].strip().lower()
+            if a in ACCORDS and ACCORD_KEYS.index(a) not in accs:
+                accs.append(ACCORD_KEYS.index(a))
+        nez = []
+        for k in ("Perfumer1", "Perfumer2"):
+            n = r[k].strip()
+            if n and n.lower() != "unknown":
+                n = re.sub(r"(^|[\s-])(\w)", lambda m: m.group(1) + m.group(2).upper(), n)
+                if n not in perfumer_index:
+                    perfumer_index[n] = len(perfumers)
+                    perfumers.append(n)
+                nez.append(perfumer_index[n])
+        try:
+            rating = round(float(r["Rating Value"].replace(",", ".")) * 100)
+        except ValueError:
+            rating = 0
+        try:
+            votes = int(r["Rating Count"])
+        except ValueError:
+            votes = 0
+        year = int(r["Year"]) if r["Year"].strip().isdigit() else 0
+        frag = [top, mid, base, accs, nez, rating, votes]
+        path = url.split("/perfume/", 1)[-1].removesuffix(".html")
+
+        bk = brand_key(BRAND_ALIASES.get(bslug, bslug))
+        bi = bmap.get(bk)
+        target = None
+        if bi is not None:
+            nk = nslug.replace("-", "")
+            target = by_name.get((bi, nk))
+            if target is None:
+                cands = [i for i in by_short.get((bi, re.sub(r"(19|20)\d\d$", "", nk)), []) if i not in used]
+                if len(cands) == 1:
+                    target = cands[0]
+            if target in used:
+                target = None
+
+        if target is not None:
+            used.add(target)
+            p = perfumes[target]
+            old = p[6]
+            p[6] = all_notes if len(all_notes) >= 3 else all_notes + [n for n in old if n not in all_notes]
+            if not p[2] and year:
+                p[2] = year
+            if p[4] < 0 and accs:
+                fk, sk = accord_family(accs)
+                p[4] = fam_keys.index(fk) if fk else -1
+                if p[5] < 0:
+                    p[5] = sub_keys.index(sk) if sk else -1
+            p.append(frag)
+            urls[target] = path
+            stats["enrichis"] += 1
+            continue
+
+        if bi is None:
+            name_b = BRAND_NAMES.get(bslug) or title_from_slug(bslug, words)
+            bi = len(brands)
+            brands.append(name_b)
+            brand_index[name_b] = bi
+            bmap[bk] = bi
+            stats["nouvelles maisons"] += 1
+        name = title_from_slug(nslug, words)
+        fk, sk = accord_family(accs) if accs else (None, None)
+        origin = -1
+        country = r["Country"].strip()
+        if country:
+            o_fr = COUNTRIES.get(country, country)
+            if o_fr not in origin_index:
+                origin_index[o_fr] = len(origins)
+                origins.append(o_fr)
+            origin = origin_index[o_fr]
+        gender = {"women": 0, "men": 1}.get(r["Gender"].strip(), 2)
+        perfumes.append([
+            bi, name, year, gender,
+            fam_keys.index(fk) if fk else -1, sub_keys.index(sk) if sk else -1,
+            all_notes, concentration(name), origin, accord_texture(accs) if accs else 0, frag,
+        ])
+        descs.append("")
+        urls.append(path)
+        by_name[(bi, nslug.replace("-", ""))] = len(perfumes) - 1
+        stats["ajoutes"] += 1
+
+    total = sum(unmapped.values())
+    print(f"Fragrantica : {dict(stats)}  nez : {len(perfumers)}")
+    print(f"notes Fragrantica non reconnues : {total} occurrences, {len(unmapped)} distinctes")
+    print(unmapped.most_common(30))
+    return urls, perfumers
+
+
+def main(src: str, frag_csv=None):
     rows = [json.loads(l) for l in open(src, encoding="utf-8") if l.strip()]
 
     note_keys = list(NOTES.keys())
@@ -576,6 +848,16 @@ def main(src: str):
         ])
         descs.append(short_desc(r.get("description") or ""))
 
+    urls, perfumers = [], []
+    if frag_csv:
+        urls, perfumers = merge_fragrantica(csv_path=frag_csv, perfumes=perfumes, descs=descs, brands=brands,
+                                            brand_index=brand_index, origins=origins, origin_index=origin_index,
+                                            note_index=note_index)
+        note_usage = Counter()
+        for p in perfumes:
+            for n in p[6]:
+                note_usage[n] += 1
+
     notes_out = []
     for k in note_keys:
         fr, cat, color, layer = NOTES[k]
@@ -583,8 +865,10 @@ def main(src: str):
         notes_out.append([fr, CAT_KEYS.index(cat), color or cat_color, cat_layer if layer is None else layer])
 
     data = {
-        "v": 1,
-        "source": "doevent/perfume (Hugging Face, MIT)",
+        "v": 2,
+        "source": "doevent/perfume (Hugging Face, MIT)" + (" + Fragrantica.com Fragrance Dataset (Kaggle, CC BY-NC-SA 4.0)" if frag_csv else ""),
+        "accords": [{"n": ACCORDS[k][0], "c": ACCORDS[k][1], "w": ACCORDS[k][2]} for k in ACCORD_KEYS],
+        "perfumers": perfumers,
         "axes": ["Agrumes", "Animales", "Boisées", "Épicées", "Florales", "Fruitées", "Sucrées", "Vertes"],
         "cats": [{"k": k, "w": CATS[k][0]} for k in CAT_KEYS],
         "notes": notes_out,
@@ -592,7 +876,7 @@ def main(src: str):
         "subs": [{"n": SUBFAMILIES[k][0], "w": SUBFAMILIES[k][1]} for k in sub_keys],
         "concs": CONCS,
         "origins": origins,
-        "brands": brands,
+        "brands": [BRAND_RENAMES.get(b, b) for b in brands],
         "notable": sorted(brand_index[b] for b in brands if b.lower() in NOTABLE),
         "p": perfumes,
     }
@@ -602,6 +886,9 @@ def main(src: str):
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(OUT_DIR, "descriptions.json"), "w", encoding="utf-8") as f:
         json.dump(descs, f, ensure_ascii=False, separators=(",", ":"))
+    if frag_csv:
+        with open(os.path.join(OUT_DIR, "fragrantica.json"), "w", encoding="utf-8") as f:
+            json.dump(urls, f, ensure_ascii=False, separators=(",", ":"))
 
     missing_notable = sorted(NOTABLE - set(b.lower() for b in brands))
     print(f"parfums: {len(perfumes)}  marques: {len(brands)}  notes: {len(notes_out)}")
@@ -614,6 +901,6 @@ def main(src: str):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)

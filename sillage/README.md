@@ -14,11 +14,24 @@ Nom provisoire, facile à changer dans `app.json`.
   Boutons pour annuler, mettre en fétiche, et un mode « Sortir de ma zone » qui propose
   volontairement l'inverse de vos goûts.
 - **Sélection** : tous les parfums classés par affinité (en %), filtrables par famille ou par maisons suivies.
-- **Rechercher** : 26 248 parfums et 1 263 maisons, recherche sans accents ni majuscules.
-- **Fiche parfum** : radar « profil d'odeurs », famille olfactive, notes de tête, cœur et fond,
-  saison, moment, sillage, tenue, histoire, parfums similaires.
+- **Rechercher** : 40 592 parfums et 1 758 maisons, recherche sans accents ni majuscules,
+  et les outils (dupes, comparateur, sommelier, layering).
+- **Fiche parfum** : note et nombre d'avis Fragrantica, accords principaux, pyramide tête, cœur et fond,
+  le nez, radar « profil d'odeurs », famille olfactive, saison, moment, sillage, tenue, prix estimé,
+  histoire, parfums similaires, bouton « Voir sur Fragrantica ».
+- **Dupes** (« Find my dupe ») : alternatives moins chères, les plus proches, ou avec une meilleure tenue,
+  avec le pourcentage de ressemblance et l'économie estimée.
+- **Comparateur** : deux parfums côte à côte, ressemblance globale et détaillée (notes olfactives,
+  accords et profil, évolution sur la peau, tenue, sillage), notes partagées, économie potentielle.
+- **Sommelier** : on décrit ce qu'on cherche en français (« un parfum féminin, sensuel, gourmand, avec
+  un sillage puissant », « comme Baccarat Rouge 540 mais pas cher ») et l'app comprend les critères.
+  Tout est calculé sur le téléphone, sans serveur ni clé d'API.
+- **Layering** : les meilleures associations entre vos parfums (ordre de vaporisation, notes qui font
+  le lien, résultat attendu), ou autour d'un parfum précis.
+- **Dressing olfactif** : statistiques de la collection (familles, saisons, moments, accords signature,
+  valeur estimée) et ce qui manque, avec des suggestions pour compléter.
 - **Page maison** : tous ses parfums triés par affinité, date ou nom, bouton « Suivre ».
-- **Bibliothèque** : Ma collection, À tester, J'aime, Fétiches, Bof.
+- **Bibliothèque** : Ma collection (avec accès au dressing), À tester, J'aime, Fétiches, Bof.
 - **Profil** : radar de votre profil, analyse en texte, notes à explorer, préférences complètes.
 
 Tout est stocké sur le téléphone (pas de compte pour l'instant).
@@ -50,14 +63,35 @@ npx eas-cli@latest submit --platform ios
 
 ## Données
 
-- Source : jeu de données ouvert [`doevent/perfume`](https://huggingface.co/datasets/doevent/perfume)
-  sur Hugging Face (licence MIT) : maison, nom, année, genre, familles, notes, origine, description.
-- `scripts/build_db.py` convertit ce jeu en deux fichiers compacts dans `src/data/` :
-  traduction des notes en français, 8 axes olfactifs, familles, concentrations.
-  Pour le régénérer : `npm run build:db -- chemin/vers/perfumes.jsonl`.
-- Pyramide (tête, cœur, fond), sillage, tenue, saison et moment sont **estimés** à partir des notes :
-  le jeu de données ne les fournit pas. L'app l'indique à chaque fois.
+Deux jeux de données ouverts, fusionnés par `scripts/build_db.py` :
+
+1. [`doevent/perfume`](https://huggingface.co/datasets/doevent/perfume) sur Hugging Face (licence MIT) :
+   maison, nom, année, genre, familles, notes, origine, description (26 248 parfums).
+2. [Fragrantica.com Fragrance Dataset](https://www.kaggle.com/datasets/olgagmiufana1/fragrantica-com-fragrance-dataset)
+   sur Kaggle (licence **CC BY-NC-SA 4.0**, 24 063 parfums) : notes de tête, cœur et fond, 5 accords
+   principaux, parfumeurs, note moyenne et nombre d'avis des membres, adresse de la fiche Fragrantica.
+   9 502 parfums existants ont été enrichis et 14 344 ajoutés (dont Zara, Lattafa, Maison Alhambra…).
+
+Le site Fragrantica n'est pas aspiré directement : ses conditions d'utilisation l'interdisent et les photos
+de flacons sont protégées. L'app utilise ce jeu de données publié, et renvoie vers la fiche Fragrantica.
+
+- Régénérer la base : `npm run build:db -- chemin/vers/perfumes.jsonl chemin/vers/fra_cleaned.csv`
+  (le second fichier est facultatif). Sorties dans `src/data/` : `perfumes.json`, `descriptions.json`,
+  `fragrantica.json`. Les notes (près de 300) et les accords sont traduits en français
+  (tables dans `scripts/build_db.py` et `scripts/frag_data.py`).
+- Pyramide officielle quand le parfum vient de Fragrantica, sinon **estimée** à partir des notes.
+  Sillage, tenue, saison et moment sont toujours **estimés**. L'app l'indique à chaque fois.
+- Prix : **gammes estimées par maison** (€ à €€€€, prix indicatif pour 100 ml) dans `src/lib/prices.ts`,
+  faute de base de prix ouverte. À remplacer par une vraie source marchande si besoin.
 - Les descriptions sont en anglais (texte d'origine).
+
+### Attention à la licence avant de vendre l'app
+
+Le jeu Fragrantica est sous licence **non commerciale** (CC BY-NC-SA 4.0). Il convient pour un prototype
+ou une app gratuite qui cite la source (c'est fait dans l'app). Pour une version payante (Premium,
+abonnement, achats intégrés), il faudra une source de données sous licence commerciale, par exemple
+une base achetée ou constituée en interne, ou retirer ces données (`npm run build:db` avec le seul
+premier fichier).
 - Les flacons sont des **illustrations générées** (forme selon la maison, couleur selon les notes),
   pas des photos officielles, pour éviter tout problème de droits.
 
@@ -71,7 +105,20 @@ sucrées, vertes) calculé à partir de ses notes et de sa famille. Le score d'a
 - la ressemblance (notes communes et profil) avec vos fétiches, vos « j'aime » et votre collection ;
 - vos critères : type de parfum, saison, moment, tenue, « ne sentir comme personne ».
 
-Le code est dans `src/lib/reco.ts`.
+Le code est dans `src/lib/reco.ts`. Les accords Fragrantica comptent fortement dans le profil d'un parfum.
+
+## Comment marchent les nouveaux outils
+
+- **Ressemblance** (`src/lib/compare.ts`) : notes communes (exactes et par famille de notes), accords et
+  profil sur 8 axes, évolution étage par étage (tête, cœur, fond), tenue et sillage estimés.
+  Les dupes connus sortent en tête (Club de Nuit Untold pour Baccarat Rouge 540, Club de Nuit Intense
+  pour Aventus…).
+- **Sommelier** (`src/lib/sommelier.ts`) : reconnaissance de mots-clés (familles, ambiances comme
+  « sensuel » ou « élégant », près de 300 notes, négations comme « sans patchouli », saison, moment,
+  sillage, tenue, budget, « comme tel parfum »). Un vrai modèle d'IA pourra être branché plus tard,
+  mais il demandera un serveur et une clé d'API.
+- **Layering** (`src/lib/layering.ts`) : harmonie des notes, complémentarité des profils, associations
+  classiques (vanille et agrumes, rose et bois…), le plus riche est vaporisé en premier.
 
 ## Structure
 
@@ -84,6 +131,11 @@ src/app/           écrans (Expo Router)
   preferences.tsx  préférences
   notes.tsx        choix des notes
   ajouter.tsx      ajout à la bibliothèque
+  dupes.tsx        alternatives (moins chères, proches, meilleure tenue)
+  comparer.tsx     comparateur de deux parfums
+  sommelier.tsx    demande en langage courant
+  layering.tsx     associations de parfums
+  dressing.tsx     statistiques de la collection
 src/components/    radar, flacon, cartes à swiper, illustrations d'odeurs, interface
 src/lib/           base de parfums, moteur de recommandation, stockage
 scripts/           construction de la base, génération de l'icône
@@ -94,4 +146,7 @@ scripts/           construction de la base, génération de l'icône
 - Comptes utilisateurs et synchronisation entre appareils (par exemple avec Supabase).
 - Photos de flacons (le jeu de données en fournit, à héberger soi-même).
 - Ajout manuel d'un parfum absent de la base.
-- Prix et disponibilité (nécessite une source de données marchande).
+- Prix réels et disponibilité (nécessite une source de données marchande, à la place des gammes estimées).
+- Version Premium (par exemple achat unique) : nécessite un « development build » Expo et les achats
+  intégrés d'Apple (RevenueCat ou `expo-iap`) ; ne fonctionne pas dans Expo Go. Voir la licence ci-dessus.
+- Sommelier connecté à un modèle d'IA (via un petit serveur qui garde la clé d'API).

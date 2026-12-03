@@ -103,6 +103,8 @@ export default function Profil() {
       <View style={[styles.section, { paddingHorizontal: 0 }]}>
         <MenuRow icon="gear" label="Mes préférences" onPress={() => router.push('/preferences')} />
         <MenuRow icon="library" label="Ma bibliothèque" onPress={() => router.navigate('/bibliotheque')} />
+        <MenuRow icon="wardrobe" label="Mon dressing olfactif" onPress={() => router.push('/dressing')} />
+        <MenuRow icon="chat" label="Demander au sommelier" onPress={() => router.push('/sommelier')} />
         <MenuRow
           icon="refresh"
           label="Refaire le questionnaire"
@@ -127,8 +129,9 @@ export default function Profil() {
       </View>
 
       <Text style={styles.credits}>
-        Base : {db.perfumes.length.toLocaleString('fr-FR')} parfums issus du jeu de données ouvert « doevent/perfume » (Hugging Face, licence MIT).
-        Pyramides, sillage, tenue et saisons sont estimés à partir des notes. Les flacons sont des illustrations.
+        Base : {db.perfumes.length.toLocaleString('fr-FR')} parfums. Sources : jeu de données ouvert « doevent/perfume » (Hugging Face, licence
+        MIT) et « Fragrantica.com Fragrance Dataset » (Kaggle, licence CC BY-NC-SA 4.0) pour les pyramides, accords, nez et avis. Sillage, tenue,
+        saisons et prix sont estimés. Les flacons sont des illustrations.
       </Text>
     </ScrollView>
   );

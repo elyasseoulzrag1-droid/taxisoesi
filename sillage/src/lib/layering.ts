@@ -1,0 +1,148 @@
+import { type Db, N_AXES, type Perfume, traitsOf } from './db';
+
+/** Une association de deux parfums a superposer. */
+export interface LayerPair {
+  /** Parfum a vaporiser en premier (le plus riche) */
+  base: number;
+  /** Parfum a vaporiser par-dessus */
+  top: number;
+  score: number;
+  /** Notes communes qui font le lien */
+  shared: number[];
+  /** Notes que le second apporte */
+  brings: number[];
+  /** Phrase d'explication */
+  why: string;
+  result: string;
+}
+
+const ADJ = ['hespéridé', 'animal', 'boisé', 'épicé', 'floral', 'fruité', 'gourmand', 'vert'];
+
+// Associations classiques (axes dominants, ordre indifferent) : bonus et explication
+const RULES: { a: number; b: number; s: number; why: string }[] = [
+  { a: 6, b: 0, s: 1, why: 'Le duo classique : les agrumes allègent la douceur et la rendent plus lumineuse.' },
+  { a: 6, b: 4, s: 0.9, why: 'Les fleurs gagnent en rondeur et en chaleur sur une base gourmande.' },
+  { a: 2, b: 0, s: 0.85, why: 'La fraîcheur des agrumes réveille les bois sans les écraser.' },
+  { a: 2, b: 4, s: 0.9, why: 'Un floral boisé : les bois donnent de la tenue et de la profondeur aux fleurs.' },
+  { a: 6, b: 3, s: 0.9, why: 'Épices et douceur se répondent pour un sillage chaleureux.' },
+  { a: 2, b: 3, s: 0.85, why: 'Les épices relèvent les bois : un mélange chic et chaud.' },
+  { a: 6, b: 5, s: 0.8, why: 'Fruits et notes sucrées : un mélange gourmand et joyeux.' },
+  { a: 4, b: 5, s: 0.8, why: 'Un floral fruité frais et facile à porter.' },
+  { a: 7, b: 2, s: 0.8, why: 'Le vert apporte de l’air à une base boisée.' },
+  { a: 1, b: 4, s: 0.75, why: 'Le musc et les notes animales donnent un effet peau aux fleurs.' },
+  { a: 1, b: 2, s: 0.7, why: 'Bois et notes animales : un mélange profond et sensuel.' },
+  { a: 0, b: 4, s: 0.7, why: 'Les agrumes rendent le bouquet floral plus pétillant.' },
+  { a: 7, b: 0, s: 0.6, why: 'Un mélange très frais, idéal par temps chaud.' },
+];
+const CLASHES: { a: number; b: number; why: string }[] = [
+  { a: 5, b: 1, why: 'Attention : fruits et notes animales se marient rarement bien.' },
+  { a: 6, b: 7, why: 'Attention : le gourmand et le vert peuvent se contrarier.' },
+];
+
+const CLAMP = (x: number) => Math.max(0, Math.min(1, x));
+
+function vec(db: Db, id: number): number[] {
+  const out = new Array(N_AXES);
+  for (let a = 0; a < N_AXES; a++) out[a] = db.vecs[id * N_AXES + a];
+  return out;
+}
+
+function cosine(x: number[], y: number[]): number {
+  let d = 0;
+  let nx = 0;
+  let ny = 0;
+  for (let a = 0; a < x.length; a++) {
+    d += x[a] * y[a];
+    nx += x[a] * x[a];
+    ny += y[a] * y[a];
+  }
+  return nx > 0 && ny > 0 ? d / Math.sqrt(nx * ny) : 0;
+}
+
+function topAxis(v: number[]): number {
+  let best = 0;
+  for (let a = 1; a < v.length; a++) if (v[a] > v[best]) best = a;
+  return best;
+}
+
+/** Plus la valeur est haute, plus le parfum est riche (a poser en premier). */
+function weight(db: Db, p: Perfume, v: number[]): number {
+  const t = traitsOf(db, p);
+  return t.longevity + 0.5 * t.sillage + 0.3 * v[6] + 0.3 * v[1] + 0.2 * v[2] - 0.3 * v[0] - 0.2 * v[7];
+}
+
+/** Evalue la superposition de deux parfums. */
+export function layerPair(db: Db, a: Perfume, b: Perfume): LayerPair {
+  const va = vec(db, a.id);
+  const vb = vec(db, b.id);
+  const wa = weight(db, a, va);
+  const wb = weight(db, b, vb);
+  const [base, top] = wa >= wb ? [a, b] : [b, a];
+  const tBase = traitsOf(db, base);
+  const tTop = traitsOf(db, top);
+
+  const cos = cosine(va, vb);
+  const baseSet = new Set(base.notes);
+  const shared = top.notes.filter((n) => baseSet.has(n));
+  const harmony = CLAMP(0.5 * (shared.length / Math.sqrt(base.notes.length * top.notes.length || 1)) * 2 + 0.5 * CLAMP((cos - 0.5) / 0.4));
+  // Ni trop pareil (aucun interet), ni trop eloigne (risque de cacophonie)
+  const complement = CLAMP(1 - Math.abs(cos - 0.8) / 0.22);
+  const balance = CLAMP(Math.abs(wa - wb) / 0.35);
+
+  const xa = topAxis(va);
+  const xb = topAxis(vb);
+  let ruleScore = 0.35;
+  let why = '';
+  const rule = RULES.find((r) => (r.a === xa && r.b === xb) || (r.a === xb && r.b === xa));
+  if (rule) {
+    ruleScore = rule.s;
+    why = rule.why;
+  } else if (xa === xb) {
+    ruleScore = 0.4;
+    why = `Deux parfums ${ADJ[xa]}s : le mélange renforce ce caractère et ajoute de la nuance.`;
+  }
+  const clash = CLASHES.find((r) => (r.a === xa && r.b === xb) || (r.a === xb && r.b === xa));
+  if (clash) {
+    ruleScore = 0.05;
+    why = clash.why;
+  }
+  let penalty = 1;
+  if (tBase.sillage > 0.7 && tTop.sillage > 0.7) {
+    penalty = 0.8;
+    why += ' Deux parfums puissants : une seule vaporisation de chaque suffit.';
+  }
+  if (!why) why = `Un mélange ${ADJ[xa]} et ${ADJ[xb]}.`;
+
+  const sum = va.map((x, i) => x + vb[i]);
+  const order = sum.map((v, i) => ({ v, i })).sort((p, q) => q.v - p.v);
+  const result = order[1].v > order[0].v * 0.8 ? `${ADJ[order[0].i]} et ${ADJ[order[1].i]}` : ADJ[order[0].i];
+
+  const topLayer = tTop.pyramid[0].length ? tTop.pyramid[0] : top.notes;
+  const brings = topLayer.filter((n) => !baseSet.has(n)).slice(0, 3);
+
+  const raw = (0.3 * harmony + 0.25 * complement + 0.3 * ruleScore + 0.15 * balance) * penalty;
+  return { base: base.id, top: top.id, score: CLAMP(Math.pow(raw, 0.8)), shared: shared.slice(0, 4), brings, why: why.trim(), result };
+}
+
+/** Meilleures associations parmi une liste, eventuellement autour d'un parfum donne. */
+export function bestPairs(db: Db, ids: number[], focus: number | null, count = 20): LayerPair[] {
+  const out: LayerPair[] = [];
+  const uniq = [...new Set(ids)];
+  if (focus !== null) {
+    for (const id of uniq) if (id !== focus) out.push(layerPair(db, db.perfumes[focus], db.perfumes[id]));
+  } else {
+    for (let i = 0; i < uniq.length; i++)
+      for (let j = i + 1; j < uniq.length; j++) out.push(layerPair(db, db.perfumes[uniq[i]], db.perfumes[uniq[j]]));
+  }
+  out.sort((x, y) => y.score - x.score);
+  return out.slice(0, count);
+}
+
+/** Parfums connus (beaucoup d'avis Fragrantica), pour proposer des associations sans collection. */
+export function popularIds(db: Db, count = 250): number[] {
+  return db.perfumes
+    .filter((p) => (p.frag?.votes ?? 0) > 1500)
+    .sort((a, b) => (b.frag!.votes ?? 0) - (a.frag!.votes ?? 0))
+    .slice(0, count)
+    .map((p) => p.id);
+}

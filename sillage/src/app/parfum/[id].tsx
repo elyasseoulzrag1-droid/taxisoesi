@@ -1,17 +1,18 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bottle } from '../../components/Bottle';
 import { Icon, type IconName } from '../../components/Icon';
 import { Radar } from '../../components/Radar';
 import { Badge, EmptyState, GENDER_ICON, GENDER_LABEL, Gauge, Header, NoteBubble, SectionTitle } from '../../components/ui';
-import { descriptionOf, getDb, type Perfume, traitsOf, vecOf } from '../../lib/db';
+import { descriptionOf, fragranticaUrl, getDb, type Perfume, traitsOf, vecOf } from '../../lib/db';
+import { TIER_LABEL, TIER_RANGE, tierOf } from '../../lib/prices';
 import { useReco } from '../../lib/hooks';
 import { affinityPct, similar } from '../../lib/reco';
 import { type Status, useStore } from '../../lib/store';
-import { colors, fonts, tint } from '../../lib/theme';
+import { colors, fonts, lightness, tint } from '../../lib/theme';
 import { haptic, pct } from '../../lib/util';
 
 const SEASON: Record<string, { icon: IconName; label: string }> = {
@@ -24,6 +25,12 @@ const USAGE: Record<string, { icon: IconName; label: string }> = {
   sortir: { icon: 'glass', label: 'Soirée, sorties' },
   tous: { icon: 'allUsage', label: 'Tous moments' },
 };
+const ACCORD_WIDTHS = [1, 0.86, 0.74, 0.64, 0.56];
+const TOOLS: { icon: IconName; label: string; href: (id: number) => string }[] = [
+  { icon: 'dupe', label: 'Dupes', href: (id) => `/dupes?id=${id}` },
+  { icon: 'compare', label: 'Comparer', href: (id) => `/comparer?a=${id}` },
+  { icon: 'layers', label: 'Layering', href: (id) => `/layering?id=${id}` },
+];
 const ACTIONS: { s: Status; icon: IconName; iconOn: IconName; label: string; color: string }[] = [
   { s: 'aime', icon: 'heart', iconOn: 'heartFill', label: "J'aime", color: colors.likeStrong },
   { s: 'tester', icon: 'bookmark', iconOn: 'bookmarkFill', label: 'À tester', color: '#9B7B36' },
@@ -61,6 +68,9 @@ function PerfumeDetail({ p }: { p: Perfume }) {
   const vec = useMemo(() => vecOf(db, p.id), [db, p]);
   const sims = useMemo(() => similar(db, p.id, 10), [db, p]);
   const desc = useMemo(() => descriptionOf(p.id), [p]);
+  const fragUrl = useMemo(() => fragranticaUrl(p.id), [p]);
+  const tier = tierOf(p);
+  const frag = p.frag;
   const artH = Math.min(390, width * 0.95);
 
   const layers: { title: string; ids: number[] }[] = [
@@ -88,7 +98,17 @@ function PerfumeDetail({ p }: { p: Perfume }) {
             {p.conc ? <Badge label={p.conc} /> : null}
             <Badge icon={GENDER_ICON[p.gender]} />
             {p.year ? <Badge label={String(p.year)} /> : null}
+            {tier ? <Badge label={TIER_LABEL[tier]} /> : null}
           </View>
+          {frag && frag.votes > 0 ? (
+            <View style={styles.rating}>
+              <Icon name="starFill" size={15} color={colors.champagne} />
+              <Text style={styles.ratingValue}>{frag.rating.toFixed(2).replace('.', ',')}</Text>
+              <Text style={styles.ratingVotes}>
+                · {frag.votes.toLocaleString('fr-FR')} avis Fragrantica
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.actions}>
@@ -123,6 +143,32 @@ function PerfumeDetail({ p }: { p: Perfume }) {
           <Text style={[styles.ownText, isOwned && { color: colors.ink }]}>{isOwned ? 'DANS MA COLLECTION' : 'AJOUTER À MA COLLECTION'}</Text>
         </Pressable>
 
+        <View style={styles.tools}>
+          {TOOLS.map((t) => (
+            <Pressable key={t.label} style={({ pressed }) => [styles.tool, pressed && { opacity: 0.7 }]} onPress={() => router.push(t.href(p.id) as never)}>
+              <Icon name={t.icon} size={20} />
+              <Text style={styles.toolText}>{t.label.toUpperCase()}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {frag && frag.accords.length > 0 ? (
+          <View style={styles.section}>
+            <SectionTitle sub="Par ordre d’importance">Accords principaux</SectionTitle>
+            {frag.accords.map((aid, rank) => {
+              const a = db.accords[aid];
+              const light = lightness(a.color) > 0.62;
+              return (
+                <View key={aid} style={styles.accordTrack}>
+                  <View style={[styles.accordBar, { width: `${ACCORD_WIDTHS[rank] * 100}%`, backgroundColor: a.color }]}>
+                    <Text style={[styles.accordText, { color: light ? colors.ink : colors.white }]}>{a.name}</Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
         <View style={styles.section}>
           <SectionTitle>Profil d’odeurs</SectionTitle>
           <View style={{ alignItems: 'center' }}>
@@ -139,7 +185,7 @@ function PerfumeDetail({ p }: { p: Perfume }) {
         ) : null}
 
         <View style={styles.section}>
-          <SectionTitle sub="Répartition estimée">Notes</SectionTitle>
+          <SectionTitle sub={traits.pyramidReal ? 'Pyramide Fragrantica' : 'Répartition estimée'}>Notes</SectionTitle>
           {layers.length === 0 ? (
             <Text style={styles.muted}>Notes non renseignées pour ce parfum.</Text>
           ) : (
@@ -176,7 +222,14 @@ function PerfumeDetail({ p }: { p: Perfume }) {
             {p.year ? <Fact label="Année" value={String(p.year)} /> : null}
             {p.origin ? <Fact label="Origine" value={p.origin} /> : null}
             {p.conc ? <Fact label="Concentration" value={p.conc.charAt(0) + p.conc.slice(1).toLowerCase()} /> : null}
+            {tier ? <Fact label="Prix estimé (100 ml)" value={TIER_RANGE[tier]} /> : null}
           </View>
+          {frag && frag.perfumers.length > 0 ? (
+            <View style={styles.nez}>
+              <Text style={styles.factLabel}>{frag.perfumers.length > 1 ? 'LES NEZ' : 'LE NEZ'}</Text>
+              <Text style={styles.nezValue}>{frag.perfumers.join(' et ')}</Text>
+            </View>
+          ) : null}
           {desc ? (
             <Pressable onPress={() => setShowFull((v) => !v)}>
               <Text style={styles.desc} numberOfLines={showFull ? undefined : 6}>
@@ -190,6 +243,10 @@ function PerfumeDetail({ p }: { p: Perfume }) {
         {sims.length > 0 && (
           <View style={[styles.section, { paddingHorizontal: 0 }]}>
             <SectionTitle>Parfums similaires</SectionTitle>
+            <Pressable onPress={() => router.push(`/dupes?id=${p.id}` as never)} style={styles.moreLink} hitSlop={8}>
+              <Text style={styles.moreText}>Alternatives moins chères et dupes</Text>
+              <Icon name="chevron" size={16} color={colors.muted} />
+            </Pressable>
             <FlatList
               horizontal
               data={sims}
@@ -200,6 +257,20 @@ function PerfumeDetail({ p }: { p: Perfume }) {
             />
           </View>
         )}
+
+        {frag ? (
+          <View style={styles.source}>
+            {fragUrl ? (
+              <Pressable style={({ pressed }) => [styles.fragBtn, pressed && { opacity: 0.7 }]} onPress={() => Linking.openURL(fragUrl)}>
+                <Text style={styles.fragBtnText}>VOIR SUR FRAGRANTICA</Text>
+                <Icon name="external" size={16} />
+              </Pressable>
+            ) : null}
+            <Text style={styles.sourceText}>
+              Notes, accords, nez et avis : Fragrantica.com Fragrance Dataset (licence CC BY-NC-SA 4.0). Sillage, tenue et prix sont des estimations.
+            </Text>
+          </View>
+        ) : null}
       </ScrollView>
 
       <Pressable
@@ -262,6 +333,23 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.serif, fontSize: 38, lineHeight: 42, color: colors.ink, textAlign: 'center' },
   brand: { fontFamily: fonts.sans, fontSize: 13, letterSpacing: 2, color: '#6A6A6A', marginTop: 6 },
   badges: { flexDirection: 'row', marginTop: 8 },
+  rating: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
+  ratingValue: { fontFamily: fonts.sansMedium, fontSize: 15, color: colors.ink },
+  ratingVotes: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted },
+  tools: { flexDirection: 'row', gap: 10, marginHorizontal: 24, marginTop: 12 },
+  tool: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, borderColor: colors.line, paddingVertical: 12 },
+  toolText: { fontFamily: fonts.sansMedium, fontSize: 11.5, letterSpacing: 1.4, color: colors.ink },
+  accordTrack: { backgroundColor: colors.surface, marginBottom: 6 },
+  accordBar: { height: 32, justifyContent: 'center', paddingHorizontal: 12 },
+  accordText: { fontFamily: fonts.sansMedium, fontSize: 13, letterSpacing: 0.6 },
+  nez: { marginBottom: 16 },
+  nezValue: { fontFamily: fonts.serif, fontSize: 22, color: colors.ink, marginTop: 2 },
+  moreLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: -8, marginBottom: 16 },
+  moreText: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted, textDecorationLine: 'underline' },
+  source: { paddingHorizontal: 24, paddingTop: 34, alignItems: 'center' },
+  fragBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.ink, paddingVertical: 14, paddingHorizontal: 22, marginBottom: 14 },
+  fragBtnText: { fontFamily: fonts.sansMedium, fontSize: 12.5, letterSpacing: 1.8, color: colors.ink },
+  sourceText: { fontFamily: fonts.sans, fontSize: 11.5, lineHeight: 17, color: colors.muted, textAlign: 'center' },
   actions: { flexDirection: 'row', justifyContent: 'center', marginTop: 22, paddingHorizontal: 12 },
   action: { alignItems: 'center', flex: 1 },
   actionCircle: { width: 56, height: 56, borderRadius: 28, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },

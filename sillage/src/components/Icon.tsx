@@ -44,7 +44,14 @@ export type IconName =
   | 'axisSweet'
   | 'axisGreen'
   | 'warning'
-  | 'refresh';
+  | 'refresh'
+  | 'dupe'
+  | 'compare'
+  | 'layers'
+  | 'wardrobe'
+  | 'chat'
+  | 'external'
+  | 'euro';
 
 interface Props {
   name: IconName;
@@ -280,6 +287,56 @@ export function Icon({ name, size = 24, color = '#121212', strokeWidth = 1.4 }: 
       break;
     case 'pencil':
       body = <Path d="M4 20 L5 15.5 L15.8 4.7 A 2 2 0 0 1 18.6 4.7 L19.3 5.4 A 2 2 0 0 1 19.3 8.2 L8.5 19 Z M14 6.5 L17.5 10" {...s} />;
+      break;
+    case 'dupe':
+      body = (
+        <G {...s}>
+          <Rect x="3" y="9" width="8" height="12" rx="1.2" />
+          <Rect x="5.2" y="5.5" width="3.6" height="3.5" rx="0.4" />
+          <Rect x="13" y="9" width="8" height="12" rx="1.2" />
+          <Rect x="15.2" y="5.5" width="3.6" height="3.5" rx="0.4" />
+          <Path d="M9.5 3 C 11 1.8 13 1.8 14.5 3" />
+        </G>
+      );
+      break;
+    case 'compare':
+      body = (
+        <G {...s}>
+          <Line x1="12" y1="3" x2="12" y2="21" />
+          <Line x1="8" y1="21" x2="16" y2="21" />
+          <Line x1="4" y1="6.5" x2="20" y2="6.5" />
+          <Path d="M4 6.5 L1.8 13 C 2.6 14.6 5.4 14.6 6.2 13 Z" />
+          <Path d="M20 6.5 L17.8 13 C 18.6 14.6 21.4 14.6 22.2 13 Z" />
+        </G>
+      );
+      break;
+    case 'layers':
+      body = (
+        <G {...s}>
+          <Path d="M12 3.5 L21 8.5 L12 13.5 L3 8.5 Z" />
+          <Path d="M3 12.2 L12 17.2 L21 12.2" />
+          <Path d="M3 15.8 L12 20.8 L21 15.8" />
+        </G>
+      );
+      break;
+    case 'wardrobe':
+      body = (
+        <G {...s}>
+          <Rect x="4" y="3" width="16" height="18" rx="1.2" />
+          <Line x1="12" y1="3" x2="12" y2="21" />
+          <Line x1="9.5" y1="11" x2="9.5" y2="13" />
+          <Line x1="14.5" y1="11" x2="14.5" y2="13" />
+        </G>
+      );
+      break;
+    case 'chat':
+      body = <Path d="M4 5.5 H20 V16 H11 L6.5 19.8 V16 H4 Z M8 9.5 H16 M8 12.5 H13.5" {...s} />;
+      break;
+    case 'external':
+      body = <Path d="M13.5 4 H20 V10.5 M20 4 L11 13 M18 14 V20 H4 V6 H10" {...s} />;
+      break;
+    case 'euro':
+      body = <Path d="M17.5 6.2 A 7 7 0 1 0 17.5 17.8 M4 10 H13 M4 14 H12" {...s} />;
       break;
     case 'flask':
       body = (

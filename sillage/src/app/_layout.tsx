@@ -43,6 +43,11 @@ export default function RootLayout() {
         <Stack.Screen name="preferences" />
         <Stack.Screen name="notes" options={{ presentation: 'modal' }} />
         <Stack.Screen name="ajouter" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="dupes" />
+        <Stack.Screen name="comparer" />
+        <Stack.Screen name="layering" />
+        <Stack.Screen name="sommelier" />
+        <Stack.Screen name="dressing" />
       </Stack>
     </SafeAreaProvider>
   );

@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '../../components/Icon';
 import { Chips, EmptyState, Header, PerfumeRow, PrimaryButton } from '../../components/ui';
 import { getDb } from '../../lib/db';
 import { type Status, statusLabel, useStore } from '../../lib/store';
-import { colors } from '../../lib/theme';
+import { colors, fonts } from '../../lib/theme';
 import { confirmAction } from '../../lib/util';
 
 type Tab = 'owned' | Status;
@@ -75,6 +75,18 @@ export default function Bibliotheque() {
         data={data}
         keyExtractor={(x) => String(x.id)}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, flexGrow: 1 }}
+        ListHeaderComponent={
+          tab === 'owned' && data.length > 0 ? (
+            <Pressable style={({ pressed }) => [styles.dressing, pressed && { opacity: 0.85 }]} onPress={() => router.push('/dressing')}>
+              <Icon name="wardrobe" size={26} color={colors.white} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.dressingTitle}>Mon dressing olfactif</Text>
+                <Text style={styles.dressingSub}>Familles, saisons, ce qui manque à ma collection</Text>
+              </View>
+              <Icon name="chevron" size={18} color={colors.white} />
+            </Pressable>
+          ) : undefined
+        }
         renderItem={({ item }) => (
           <PerfumeRow
             p={db.perfumes[item.id]}
@@ -105,4 +117,7 @@ export default function Bibliotheque() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   tabs: { paddingVertical: 12 },
+  dressing: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.dark, padding: 16, marginBottom: 14 },
+  dressingTitle: { fontFamily: fonts.serif, fontSize: 23, color: colors.white },
+  dressingSub: { fontFamily: fonts.sans, fontSize: 12.5, color: '#BDBDBD', marginTop: 2 },
 });
