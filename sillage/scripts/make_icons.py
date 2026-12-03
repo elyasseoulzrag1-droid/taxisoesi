@@ -1,0 +1,40 @@
+"""Genere l'icone, l'ecran de demarrage et le favicon de Sillage (monogramme S)."""
+import os
+import sys
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FONT = os.path.join(ROOT, 'node_modules/@expo-google-fonts/cormorant-garamond/500Medium/CormorantGaramond_500Medium.ttf')
+INK = (18, 18, 18)
+CHAMPAGNE = (184, 155, 114)
+WHITE = (255, 255, 255)
+
+
+def monogram(size, bg, fg, ring, scale=0.62, transparent=False):
+    img = Image.new('RGBA', (size, size), (0, 0, 0, 0) if transparent else bg + (255,))
+    d = ImageDraw.Draw(img)
+    font = ImageFont.truetype(FONT, int(size * scale))
+    text = 'S'
+    box = d.textbbox((0, 0), text, font=font)
+    w, h = box[2] - box[0], box[3] - box[1]
+    d.text(((size - w) / 2 - box[0], (size - h) / 2 - box[1] - size * 0.01), text, font=font, fill=fg)
+    if ring:
+        m = size * 0.14
+        d.ellipse([m, m, size - m, size - m], outline=ring, width=max(2, size // 160))
+    return img
+
+
+def main():
+    out = os.path.join(ROOT, 'assets')
+    monogram(1024, INK, WHITE, CHAMPAGNE).convert('RGB').save(os.path.join(out, 'icon.png'))
+    monogram(1024, INK, INK, INK, scale=0.5, transparent=True).save(os.path.join(out, 'splash-icon.png'))
+    monogram(48, INK, WHITE, None, scale=0.8).convert('RGB').save(os.path.join(out, 'favicon.png'))
+    fg = monogram(1024, INK, WHITE, CHAMPAGNE, scale=0.42, transparent=True)
+    fg.save(os.path.join(out, 'android-icon-foreground.png'))
+    Image.new('RGB', (1024, 1024), INK).save(os.path.join(out, 'android-icon-background.png'))
+    monogram(1024, INK, WHITE, WHITE, scale=0.42, transparent=True).save(os.path.join(out, 'android-icon-monochrome.png'))
+    print('ok', file=sys.stderr)
+
+
+if __name__ == '__main__':
+    main()
