@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import React, { useMemo } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Bottle } from '../components/Bottle';
+import { artBg, PerfumeArt } from '../components/PerfumeArt';
 import { Icon, type IconName } from '../components/Icon';
 import { Radar } from '../components/Radar';
 import { EmptyState, Header, PrimaryButton, SectionTitle } from '../components/ui';
@@ -201,8 +201,8 @@ export default function DressingScreen() {
                       const p = db.perfumes[item];
                       return (
                         <Pressable style={styles.sug} onPress={() => router.push(`/parfum/${p.id}`)}>
-                          <View style={[styles.sugArt, { backgroundColor: tint(p.color, 0.86) }]}>
-                            <Bottle perfume={p} size={92} />
+                          <View style={[styles.sugArt, { backgroundColor: artBg(p, 0.86) }]}>
+                            <PerfumeArt perfume={p} size={92} photoSize={124} />
                           </View>
                           <Text style={styles.sugPct}>{pct(affinityPct(scores[item]))}</Text>
                           <Text style={styles.sugName} numberOfLines={2}>

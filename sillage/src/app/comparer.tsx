@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { Bottle } from '../components/Bottle';
+import { artBg, PerfumeArt } from '../components/PerfumeArt';
 import { Icon } from '../components/Icon';
 import { PerfumePicker } from '../components/PerfumePicker';
 import { arcPath, GENDER_LABEL, Header, SectionTitle } from '../components/ui';
@@ -90,8 +90,8 @@ function Side({ p, onPick }: { p: Perfume | null; onPick: () => void }) {
   const tier = tierOf(p);
   return (
     <View style={styles.side}>
-      <Pressable style={[styles.sideArt, { backgroundColor: tint(p.color, 0.84) }]} onPress={() => router.push(`/parfum/${p.id}`)}>
-        <Bottle perfume={p} size={120} />
+      <Pressable style={[styles.sideArt, { backgroundColor: artBg(p, 0.84) }]} onPress={() => router.push(`/parfum/${p.id}`)}>
+        <PerfumeArt perfume={p} size={120} photoSize={152} />
       </Pressable>
       <Text style={styles.sideName} numberOfLines={2}>
         {p.name}

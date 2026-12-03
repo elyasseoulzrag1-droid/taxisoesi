@@ -131,7 +131,7 @@ export default function Profil() {
       <Text style={styles.credits}>
         Base : {db.perfumes.length.toLocaleString('fr-FR')} parfums. Sources : jeu de données ouvert « doevent/perfume » (Hugging Face, licence
         MIT) et « Fragrantica.com Fragrance Dataset » (Kaggle, licence CC BY-NC-SA 4.0) pour les pyramides, accords, nez et avis. Sillage, tenue,
-        saisons et prix sont estimés. Les flacons sont des illustrations.
+        saisons et prix sont estimés. Photos de flacons issues de « doevent/perfume » ; les marques en restent propriétaires. Sans photo, le flacon est illustré.
       </Text>
     </ScrollView>
   );

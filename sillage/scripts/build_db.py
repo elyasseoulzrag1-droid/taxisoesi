@@ -12,6 +12,7 @@ Sorties :
     src/data/perfumes.json      (marques, notes traduites, accords, parfums)
     src/data/descriptions.json  (textes des marques, charges a la demande)
     src/data/fragrantica.json   (adresse de chaque fiche Fragrantica, chargee a la demande)
+    scripts/cache/image_names.json (photo de chaque parfum dans l'archive doevent, lue par build_photos.py)
 """
 import csv
 import json
@@ -25,6 +26,7 @@ from frag_data import ACCORDS, BRAND_ALIASES, BRAND_NAMES, BRAND_RENAMES, FRAG_A
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, "src", "data")
+CACHE_DIR = os.path.join(ROOT, "scripts", "cache")
 
 # ---------------------------------------------------------------------------
 # Categories olfactives : axes du radar + etage de la pyramide + couleur
@@ -794,7 +796,7 @@ def main(src: str, frag_csv=None):
     sub_keys = list(SUBFAMILIES.keys())
     origins, origin_index = [], {}
 
-    perfumes, descs = [], []
+    perfumes, descs, images = [], [], []
     seen = set()
     note_usage = Counter()
 
@@ -847,6 +849,7 @@ def main(src: str, frag_csv=None):
             concentration(name), origin, texture(r.get("fragrances")),
         ])
         descs.append(short_desc(r.get("description") or ""))
+        images.append(r.get("image_name") or "")
 
     urls, perfumers = [], []
     if frag_csv:
@@ -889,6 +892,11 @@ def main(src: str, frag_csv=None):
     if frag_csv:
         with open(os.path.join(OUT_DIR, "fragrantica.json"), "w", encoding="utf-8") as f:
             json.dump(urls, f, ensure_ascii=False, separators=(",", ":"))
+    # Les parfums ajoutes depuis Fragrantica n'ont pas de photo dans l'archive doevent.
+    images += [""] * (len(perfumes) - len(images))
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    with open(os.path.join(CACHE_DIR, "image_names.json"), "w", encoding="utf-8") as f:
+        json.dump(images, f, separators=(",", ":"))
 
     missing_notable = sorted(NOTABLE - set(b.lower() for b in brands))
     print(f"parfums: {len(perfumes)}  marques: {len(brands)}  notes: {len(notes_out)}")

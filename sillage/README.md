@@ -85,6 +85,21 @@ de flacons sont protégées. L'app utilise ce jeu de données publié, et renvoi
   faute de base de prix ouverte. À remplacer par une vraie source marchande si besoin.
 - Les descriptions sont en anglais (texte d'origine).
 
+### Photos de flacons
+
+Les vraies photos (fond blanc, 500 × 667) viennent de l'archive `images.zip` de `doevent/perfume`
+(26 000 photos, 875 Mo). L'app ne télécharge jamais l'archive : pour chaque parfum affiché, elle demande
+seulement les octets de sa photo (requête HTTP partielle, environ 35 Ko), la décompresse et la garde
+en cache sur le téléphone. Sans connexion ou sans photo, le flacon illustré s'affiche à la place.
+
+- 28 170 parfums sur 40 592 ont une photo (69 %), dont 91 % des parfums qui ont plus de 5 000 avis
+  Fragrantica. Les autres viennent seulement de Fragrantica, qui ne fournit pas de photos réutilisables.
+- Quand un parfum Fragrantica n'a pas sa propre photo, l'app reprend celle du même parfum dans une autre
+  concentration (même maison, même genre, ex. « Sauvage » et « Sauvage Eau de Toilette »).
+- Régénérer l'association après `build:db` : `npm run build:photos` (option `--verifier 200` pour
+  télécharger 200 photos au hasard et vérifier qu'elles sont lisibles). Sortie : `src/data/photos.json`.
+- Le chargement est dans `src/lib/photos.ts`, l'affichage dans `src/components/PerfumeArt.tsx`.
+
 ### Attention à la licence avant de vendre l'app
 
 Le jeu Fragrantica est sous licence **non commerciale** (CC BY-NC-SA 4.0). Il convient pour un prototype
@@ -92,8 +107,13 @@ ou une app gratuite qui cite la source (c'est fait dans l'app). Pour une version
 abonnement, achats intégrés), il faudra une source de données sous licence commerciale, par exemple
 une base achetée ou constituée en interne, ou retirer ces données (`npm run build:db` avec le seul
 premier fichier).
-- Les flacons sont des **illustrations générées** (forme selon la maison, couleur selon les notes),
-  pas des photos officielles, pour éviter tout problème de droits.
+
+Les photos de flacons appartiennent aux marques. Les montrer dans un catalogue est l'usage courant
+(Fragrantica, revendeurs), mais aucune licence ne les couvre : une marque peut demander leur retrait.
+Avant la publication, il est préférable de les héberger soi-même (Cloudflare R2, Hugging Face…) plutôt
+que de dépendre de l'archive d'un tiers, ou de passer par les flux produits des revendeurs (Awin,
+Rakuten : Notino, Sephora, Nocibé), qui donnent le droit d'utiliser les photos, les vrais prix et une
+commission sur les ventes. Dans le code, il suffit de remplacer `download()` dans `src/lib/photos.ts`.
 
 ## Comment marchent les recommandations
 
@@ -136,15 +156,15 @@ src/app/           écrans (Expo Router)
   sommelier.tsx    demande en langage courant
   layering.tsx     associations de parfums
   dressing.tsx     statistiques de la collection
-src/components/    radar, flacon, cartes à swiper, illustrations d'odeurs, interface
+src/components/    radar, photo ou flacon illustré, cartes à swiper, illustrations d'odeurs, interface
 src/lib/           base de parfums, moteur de recommandation, stockage
-scripts/           construction de la base, génération de l'icône
+scripts/           construction de la base, association des photos, génération de l'icône
 ```
 
 ## Pistes pour la suite
 
 - Comptes utilisateurs et synchronisation entre appareils (par exemple avec Supabase).
-- Photos de flacons (le jeu de données en fournit, à héberger soi-même).
+- Héberger les photos soi-même et trouver une source pour les 31 % de parfums qui n'en ont pas.
 - Ajout manuel d'un parfum absent de la base.
 - Prix réels et disponibilité (nécessite une source de données marchande, à la place des gammes estimées).
 - Version Premium (par exemple achat unique) : nécessite un « development build » Expo et les achats

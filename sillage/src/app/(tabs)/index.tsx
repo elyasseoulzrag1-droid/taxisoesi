@@ -3,7 +3,7 @@ import { router, useIsFocused } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bottle } from '../../components/Bottle';
+import { artGradient, PerfumeArt } from '../../components/PerfumeArt';
 import { Icon, type IconName } from '../../components/Icon';
 import { SwipeDeck, type SwipeDeckHandle, type SwipeDir } from '../../components/SwipeDeck';
 import { EmptyState, GENDER_ICON, PrimaryButton } from '../../components/ui';
@@ -11,7 +11,7 @@ import { getDb, type Perfume } from '../../lib/db';
 import { computeReco, currentInput } from '../../lib/hooks';
 import { affinityPct, buildDeck } from '../../lib/reco';
 import { type Status, useStore } from '../../lib/store';
-import { colors, fonts, shadow, tint } from '../../lib/theme';
+import { colors, fonts, shadow } from '../../lib/theme';
 import { haptic, pct } from '../../lib/util';
 
 interface Card {
@@ -194,8 +194,8 @@ function DiscoverCard({ p, pct: affinity, height, isTop }: { p: Perfume; pct: nu
   const notes = p.notes.slice(0, 8).map((n) => db.notes[n]);
   return (
     <View style={[styles.card, isTop && shadow]}>
-      <LinearGradient colors={[tint(p.color, 0.9), tint(p.color, 0.68)]} style={[styles.art, { height: artH }]}>
-        <Bottle perfume={p} size={Math.min(artH * 0.8, 250)} />
+      <LinearGradient colors={artGradient(p, 0.9, 0.68)} style={[styles.art, { height: artH }]}>
+        <PerfumeArt perfume={p} size={Math.min(artH * 0.8, 250)} photoSize={Math.min(artH - 24, 360)} />
         <View style={styles.affinity}>
           <Text style={styles.affinityText}>AFFINITÉ {pct(affinity)}</Text>
         </View>

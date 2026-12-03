@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { FlatList, Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bottle } from '../../components/Bottle';
+import { artBg, artGradient, PerfumeArt } from '../../components/PerfumeArt';
 import { Icon, type IconName } from '../../components/Icon';
 import { Radar } from '../../components/Radar';
 import { Badge, EmptyState, GENDER_ICON, GENDER_LABEL, Gauge, Header, NoteBubble, SectionTitle } from '../../components/ui';
@@ -82,8 +82,8 @@ function PerfumeDetail({ p }: { p: Perfume }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
-        <LinearGradient colors={[tint(p.color, 0.92), tint(p.color, 0.62)]} style={[styles.art, { height: artH, paddingTop: insets.top }]}>
-          <Bottle perfume={p} size={artH * 0.64} />
+        <LinearGradient colors={artGradient(p, 0.92, 0.62)} style={[styles.art, { height: artH, paddingTop: insets.top }]}>
+          <PerfumeArt perfume={p} size={artH * 0.64} photoSize={artH - insets.top - 30} />
           <View style={[styles.affinity, { top: insets.top + 14 }]}>
             <Text style={styles.affinityText}>AFFINITÉ {pct(affinityPct(scores[p.id]))}</Text>
           </View>
@@ -310,8 +310,8 @@ function Fact({ label, value, onPress }: { label: string; value: string; onPress
 function SimilarCard({ p, affinity }: { p: Perfume; affinity: number }) {
   return (
     <Pressable style={styles.sim} onPress={() => router.push(`/parfum/${p.id}`)}>
-      <View style={[styles.simArt, { backgroundColor: tint(p.color, 0.86) }]}>
-        <Bottle perfume={p} size={110} />
+      <View style={[styles.simArt, { backgroundColor: artBg(p, 0.86) }]}>
+        <PerfumeArt perfume={p} size={110} photoSize={140} />
       </View>
       <Text style={styles.simPct}>{pct(affinity)}</Text>
       <Text style={styles.simName} numberOfLines={2}>

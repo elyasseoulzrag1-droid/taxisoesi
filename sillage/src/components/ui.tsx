@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import type { Gender, NoteInfo, Perfume } from '../lib/db';
 import { colors, fonts, lightness } from '../lib/theme';
-import { Bottle } from './Bottle';
+import { PerfumeArt, PHOTO_BG } from './PerfumeArt';
 import { Icon, type IconName } from './Icon';
 
 export const GENDER_ICON: Record<Gender, IconName> = { F: 'female', M: 'male', U: 'unisex' };
@@ -143,7 +143,7 @@ export function PerfumeRow({ p, right, onPress, compact }: { p: Perfume; right?:
       style={({ pressed }) => [styles.row, compact && styles.rowCompact, pressed && { opacity: 0.85 }]}
     >
       <View style={[styles.rowArt, compact && { width: 86, height: 104 }]}>
-        <Bottle perfume={p} size={compact ? 88 : 118} />
+        <PerfumeArt perfume={p} size={compact ? 88 : 118} photoSize={compact ? 100 : 124} />
       </View>
       <View style={styles.rowBody}>
         <Text style={[styles.rowName, compact && { fontSize: 25 }]} numberOfLines={2}>
@@ -264,7 +264,7 @@ export const styles = StyleSheet.create({
   pillText: { fontFamily: fonts.sans, fontSize: 14, letterSpacing: 0.6, color: colors.ink },
   row: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, padding: 14, marginBottom: 14 },
   rowCompact: { marginBottom: 0, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
-  rowArt: { width: 112, height: 128, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FAFAF9' },
+  rowArt: { width: 112, height: 128, alignItems: 'center', justifyContent: 'center', backgroundColor: PHOTO_BG },
   rowBody: { flex: 1, paddingLeft: 14 },
   rowName: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 31, color: colors.ink },
   rowBrand: { fontFamily: fonts.sans, fontSize: 12.5, letterSpacing: 0.8, color: '#7A7A7A', marginTop: 4 },

@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# donnees intermediaires des scripts
+scripts/cache/
+__pycache__/

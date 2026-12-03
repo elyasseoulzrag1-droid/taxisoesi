@@ -1,14 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Bottle } from '../components/Bottle';
+import { artBg, PerfumeArt } from '../components/PerfumeArt';
 import { Icon } from '../components/Icon';
 import { PerfumePicker } from '../components/PerfumePicker';
 import { Header, PrimaryButton, SectionTitle } from '../components/ui';
 import { getDb } from '../lib/db';
 import { bestPairs, type LayerPair, popularIds } from '../lib/layering';
 import { useStore } from '../lib/store';
-import { colors, fonts, tint } from '../lib/theme';
+import { colors, fonts } from '../lib/theme';
 
 export default function LayeringScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
@@ -48,8 +48,8 @@ export default function LayeringScreen() {
           </Text>
           {p ? (
             <View style={styles.focus}>
-              <View style={[styles.focusArt, { backgroundColor: tint(p.color, 0.8) }]}>
-                <Bottle perfume={p} size={62} />
+              <View style={[styles.focusArt, { backgroundColor: artBg(p, 0.8) }]}>
+                <PerfumeArt perfume={p} size={62} photoSize={74} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={styles.focusName} numberOfLines={2}>
@@ -117,13 +117,13 @@ function PairCard({ pair }: { pair: LayerPair }) {
   return (
     <View style={styles.card}>
       <View style={styles.duo}>
-        <Pressable style={[styles.duoArt, { backgroundColor: tint(base.color, 0.82) }]} onPress={() => router.push(`/parfum/${base.id}`)}>
-          <Bottle perfume={base} size={78} />
+        <Pressable style={[styles.duoArt, { backgroundColor: artBg(base, 0.82) }]} onPress={() => router.push(`/parfum/${base.id}`)}>
+          <PerfumeArt perfume={base} size={78} photoSize={94} />
           <Text style={styles.step}>1</Text>
         </Pressable>
         <Text style={styles.plus}>+</Text>
-        <Pressable style={[styles.duoArt, { backgroundColor: tint(top.color, 0.82) }]} onPress={() => router.push(`/parfum/${top.id}`)}>
-          <Bottle perfume={top} size={78} />
+        <Pressable style={[styles.duoArt, { backgroundColor: artBg(top, 0.82) }]} onPress={() => router.push(`/parfum/${top.id}`)}>
+          <PerfumeArt perfume={top} size={78} photoSize={94} />
           <Text style={styles.step}>2</Text>
         </Pressable>
         <View style={styles.score}>

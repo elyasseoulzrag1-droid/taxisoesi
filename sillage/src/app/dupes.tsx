@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Bottle } from '../components/Bottle';
+import { artBg, PerfumeArt } from '../components/PerfumeArt';
 import { Icon } from '../components/Icon';
 import { PerfumePicker } from '../components/PerfumePicker';
 import { Chips, Header, PrimaryButton } from '../components/ui';
@@ -98,8 +98,8 @@ function Hero({ p, onChange }: { p: Perfume | null; onChange: () => void }) {
   const tier = tierOf(p);
   return (
     <View style={[styles.hero, styles.heroRow]}>
-      <Pressable style={[styles.heroArt, { backgroundColor: tint(p.color, 0.8) }]} onPress={() => router.push(`/parfum/${p.id}`)}>
-        <Bottle perfume={p} size={92} />
+      <Pressable style={[styles.heroArt, { backgroundColor: artBg(p, 0.8) }]} onPress={() => router.push(`/parfum/${p.id}`)}>
+        <PerfumeArt perfume={p} size={92} photoSize={112} />
       </Pressable>
       <View style={{ flex: 1, marginLeft: 16 }}>
         <Text style={styles.heroCaps}>VOTRE PARFUM</Text>
@@ -129,8 +129,8 @@ function DupeRow({ d, original }: { d: Dupe; original: Perfume }) {
       onPress={() => router.push(`/comparer?a=${original.id}&b=${q.id}` as never)}
       accessibilityLabel={`${q.name}, ${value} % de ressemblance`}
     >
-      <View style={[styles.rowArt, { backgroundColor: tint(q.color, 0.86) }]}>
-        <Bottle perfume={q} size={84} />
+      <View style={[styles.rowArt, { backgroundColor: artBg(q, 0.86) }]}>
+        <PerfumeArt perfume={q} size={84} photoSize={102} />
       </View>
       <View style={{ flex: 1, marginLeft: 14 }}>
         <Text style={styles.rowName} numberOfLines={2}>
