@@ -22,7 +22,10 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "output": "single",
-      "bundler": "metro"
+      "bundler": "metro",
+      "lang": "fr",
+      "description": "Découvrez votre profil olfactif, parfum après parfum.",
+      "themeColor": "#FFFFFF"
     },
     "plugins": [
       "expo-router",

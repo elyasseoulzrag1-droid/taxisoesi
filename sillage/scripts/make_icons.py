@@ -35,6 +35,12 @@ def main():
     fg.save(os.path.join(out, 'android-icon-foreground.png'))
     Image.new('RGB', (1024, 1024), INK).save(os.path.join(out, 'android-icon-background.png'))
     monogram(1024, INK, WHITE, WHITE, scale=0.42, transparent=True).save(os.path.join(out, 'android-icon-monochrome.png'))
+    # Version web installee sur l'ecran d'accueil (iPhone : apple-touch-icon ; Android : manifeste).
+    public = os.path.join(ROOT, 'public')
+    os.makedirs(public, exist_ok=True)
+    big = monogram(1024, INK, WHITE, CHAMPAGNE).convert('RGB')
+    for name, px in (('apple-touch-icon.png', 180), ('icon-192.png', 192), ('icon-512.png', 512)):
+        big.resize((px, px), Image.LANCZOS).save(os.path.join(public, name))
     print('ok', file=sys.stderr)
 
 

@@ -36,6 +36,22 @@ Nom provisoire, facile à changer dans `app.json`.
 
 Tout est stocké sur le téléphone (pas de compte pour l'instant).
 
+## Ouvrir l'app sur l'iPhone sans ordinateur ni frais
+
+La version web de l'app s'installe sur l'écran d'accueil comme une vraie app (icône, plein écran).
+Elle est hébergée gratuitement par [Netlify](https://www.netlify.com), qui la reconstruit toute seule
+à chaque mise à jour du code (réglages dans `netlify.toml`, à la racine du dépôt).
+
+1. Sur l'iPhone, ouvrez app.netlify.com dans Safari et inscrivez-vous avec **GitHub**.
+2. **Add new project** → **Import an existing project** → **GitHub**, autorisez Netlify, puis choisissez
+   le dépôt `taxisoesi`.
+3. Dans **Branch to deploy**, choisissez `claude/pensive-clarke-j1biv6`. Ne changez rien d'autre,
+   puis **Deploy**. Après 2 à 3 minutes, l'adresse du site s'affiche (`quelque-chose.netlify.app`).
+4. Ouvrez cette adresse dans **Safari**, touchez **Partager** puis **Sur l'écran d'accueil**.
+
+Les données (profil, collection, avis) restent sur le téléphone, dans cette app web. La version web
+n'a pas les vibrations ; tout le reste est identique.
+
 ## Lancer l'app sur votre iPhone (sans Mac)
 
 1. Installez **Expo Go** depuis l'App Store sur l'iPhone.

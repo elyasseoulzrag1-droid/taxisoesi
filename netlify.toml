@@ -1,0 +1,25 @@
+# Hebergement gratuit de la version web de Sillage sur Netlify.
+# Netlify lit ce fichier tout seul : il construit l'app du dossier sillage/ a chaque mise a jour
+# de la branche choisie, puis la publie.
+
+[build]
+  base = "sillage"
+  command = "npx expo export --platform web"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  EXPO_OFFLINE = "1"
+  EXPO_NO_TELEMETRY = "1"
+  CI = "1"
+
+# Application d'une seule page : toutes les adresses (/parfum/123...) ouvrent l'app.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/_expo/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
