@@ -1,11 +1,36 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { Season, Usage } from './db';
+import type { Gender, Season, Usage } from './db';
 
 export type Status = 'bof' | 'tester' | 'aime' | 'fetiche';
 
 export type ShelfSort = 'recent' | 'family' | 'house' | 'season';
+
+/** Place de la parfumerie de niche dans « Decouvrir ». */
+export type NicheMode = 'boost' | 'only' | 'all';
+export type Era = 'old' | 'mid' | 'new';
+
+/** Filtres du paquet de cartes (une liste vide = pas de filtre). */
+export interface DeckFilters {
+  niche: NicheMode;
+  genders: Gender[];
+  families: number[];
+  tiers: number[];
+  seasons: Exclude<Season, 'toutes'>[];
+  usages: Exclude<Usage, 'tous'>[];
+  eras: Era[];
+}
+
+export const DEFAULT_DECK_FILTERS: DeckFilters = {
+  niche: 'boost',
+  genders: [],
+  families: [],
+  tiers: [],
+  seasons: [],
+  usages: [],
+  eras: [],
+};
 
 export interface Prefs {
   onboarded: boolean;
@@ -48,6 +73,7 @@ interface State extends Prefs {
   signature: string | null;
   /** Rangement de l'etagere. */
   shelfSort: ShelfSort;
+  deckFilters: DeckFilters;
   hydrated: boolean;
 
   setPrefs: (p: Partial<Prefs>) => void;
@@ -55,6 +81,7 @@ interface State extends Prefs {
   toggleOwned: (key: string) => void;
   setSignature: (key: string | null) => void;
   setShelfSort: (s: ShelfSort) => void;
+  setDeckFilters: (f: DeckFilters) => void;
   toggleFollow: (brand: string) => void;
   toggleNote: (list: 'favNotes' | 'avoidNotes', note: string) => void;
   undo: () => string | null;
@@ -90,6 +117,7 @@ export const useStore = create<State>()(
       owned: {},
       signature: null,
       shelfSort: 'recent',
+      deckFilters: DEFAULT_DECK_FILTERS,
       followed: [],
       swipes: 0,
       lastAction: null,
@@ -119,6 +147,8 @@ export const useStore = create<State>()(
       setSignature: (key) => set({ signature: key }),
 
       setShelfSort: (shelfSort) => set({ shelfSort }),
+
+      setDeckFilters: (deckFilters) => set({ deckFilters }),
 
       toggleFollow: (brand) => {
         const f = get().followed;
@@ -154,6 +184,7 @@ export const useStore = create<State>()(
           lastAction: null,
           signature: null,
           shelfSort: 'recent',
+          deckFilters: DEFAULT_DECK_FILTERS,
         }),
     }),
     {

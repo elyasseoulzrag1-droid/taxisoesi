@@ -286,15 +286,22 @@ const CONC_BONUS: Record<string, number> = {
   BRUME: -0.24,
 };
 
-/** Caracteristiques estimees (saison, usage, sillage, tenue, pyramide). */
-export function traitsOf(db: Db, p: Perfume): Traits {
+/** Saison et moment estimes (calcul leger, sans la pyramide). */
+export function climateOf(db: Db, p: Perfume): { season: Season; usage: Usage; diff: number } {
   const v = vecOf(db, p.id);
-  const marine = p.notes.filter((nid) => db.notes[nid].cat === 'marin').length;
+  let marine = 0;
+  for (const nid of p.notes) if (db.notes[nid].cat === 'marin') marine++;
   const warmth = v[6] + 0.8 * v[3] + 0.8 * v[1] + 0.5 * v[2] + 0.25 * p.texture;
   const fresh = v[0] + v[7] + 0.3 * marine - 0.25 * p.texture;
   const diff = warmth - fresh;
   const season: Season = diff > 0.75 ? 'froides' : diff < -0.1 ? 'chaudes' : 'toutes';
   const usage: Usage = warmth > 2.1 || v[1] > 0.75 ? 'sortir' : fresh > warmth * 0.9 ? 'bureau' : 'tous';
+  return { season, usage, diff };
+}
+
+/** Caracteristiques estimees (saison, usage, sillage, tenue, pyramide). */
+export function traitsOf(db: Db, p: Perfume): Traits {
+  const { season, usage, diff } = climateOf(db, p);
 
   const real = !!p.frag && p.frag.pyramid.some((l) => l.length > 0);
   const layers: [number[], number[], number[]] = real

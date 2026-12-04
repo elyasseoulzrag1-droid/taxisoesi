@@ -127,7 +127,7 @@ function TopPick({ id, affinity }: { id: number; affinity: number }) {
               }}
             />
           </View>
-          <PerfumeArt perfume={p} size={150} photoSize={190} />
+          <PerfumeArt perfume={p} size={150} photoSize={184} ground />
         </LinearGradient>
       </Tap>
     </FadeIn>
@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   saveOn: { backgroundColor: colors.testStrong },
-  topWrap: { marginBottom: 16, borderRadius: radius.card, ...shadow },
+  topWrap: { marginBottom: 16, borderRadius: radius.card, backgroundColor: colors.card, ...shadow },
   top: {
     flexDirection: 'row',
     alignItems: 'center',

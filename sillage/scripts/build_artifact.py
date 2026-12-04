@@ -13,11 +13,12 @@ Ce que fait le script :
     2. rend les adresses relatives (la page n'est pas servie a la racine du site) ;
     3. ecrit index.html : seulement le contenu de la page, l'artefact ajoute le reste ;
     4. avec --photos (archive images.zip de doevent/perfume, 875 Mo, telechargee une fois) :
-       reduit chaque photo (300 px de large, WebP, ~6 Ko) et les regroupe en paquets d'environ
-       500 Ko, les parfums les plus connus d'abord (src/lib/photos.ts les lit). Sans --photos,
-       l'app affiche les flacons illustres.
+       detoure chaque flacon (fond transparent, contour net : scripts/cutout.py), le pose en bas
+       d'un cadre 3:4 (WebP), et regroupe les photos en paquets d'environ 800 Ko, les parfums les
+       plus connus d'abord et en plus grand (src/lib/photos.ts les lit). Sans --photos, l'app
+       affiche les flacons illustres.
 
-Sortie (dossier `artifact/`, a publier tel quel) : index.html, app/, assets/, photos/.
+Sortie (dossier `artifact/`, a publier tel quel) : index.html, app/, assets/, flacons/.
 """
 import argparse
 import io
@@ -30,12 +31,15 @@ import sys
 import zlib
 from concurrent.futures import ProcessPoolExecutor
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(SCRIPTS)
 DATA_DIR = os.path.join(ROOT, "src", "data")
 
-PHOTO_WIDTH = 300
-PHOTO_QUALITY = 68
-PACK_BYTES = 500_000
+# Les photos les plus vues sont plus grandes ; le total reste sous la limite d'un artefact.
+PHOTO_TIERS = ((6000, (330, 440), 76), (None, (252, 336), 70))
+PACK_BYTES = 800_000
+# Dossier des paquets (nouveau nom a chaque changement de format : pas de vieux paquets en cache).
+PHOTO_DIR = "flacons"
 # Adresse de base des morceaux de code dans le runtime de Metro (expo/src/async-require).
 CHUNK_BASE = "url:location.origin+location.pathname"
 
@@ -60,7 +64,8 @@ body {
 # Lance avant le code de l'app :
 # - <base> fige l'adresse des fichiers (sinon ils seraient cherches a la racine apres l'etape suivante) ;
 # - l'adresse affichee devient « / » pour que le routeur ouvre l'accueil, et non une page introuvable ;
-# - __SILLAGE_PHOTOS__ indique ou sont les paquets de photos (false : flacons illustres).
+# - __SILLAGE_PHOTOS__ indique ou sont les paquets de photos (false : flacons illustres) ;
+# - __SILLAGE_PHOTO_CUT__ : ces photos sont detourees (fond transparent).
 BOOT = """(function () {
   try {
     var base = document.createElement('base');
@@ -68,6 +73,7 @@ BOOT = """(function () {
     document.head.insertBefore(base, document.head.firstChild);
   } catch (e) {}
   window.__SILLAGE_PHOTOS__ = %s;
+  window.__SILLAGE_PHOTO_CUT__ = %s;
   try {
     history.replaceState(history.state, '', '/' + location.hash);
   } catch (e) {}
@@ -124,7 +130,7 @@ def write_index(dist, out, names, photos):
         f"<style>\n{STYLE}\n</style>\n"
         '<noscript>Activez JavaScript pour utiliser Sillage.</noscript>\n'
         '<div id="root"></div>\n'
-        f"<script>\n{BOOT % (json.dumps(photos) if photos else 'false')}\n</script>\n"
+        f"<script>\n{BOOT % (json.dumps(photos) if photos else 'false', 'true' if photos else 'false')}\n</script>\n"
         f"{tags}\n"
     )
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as fh:
@@ -162,11 +168,15 @@ _zip = None
 
 
 def shrink(job):
-    """Lit une photo de l'archive (en-tete local + donnees) et la renvoie en WebP reduit."""
+    """Lit une photo de l'archive (en-tete local + donnees) et la renvoie detouree en WebP."""
     global _zip
     from PIL import Image
 
-    path, entry, start, end = job
+    if SCRIPTS not in sys.path:
+        sys.path.insert(0, SCRIPTS)
+    from cutout import cutout
+
+    path, entry, start, end, (size, quality) = job
     if _zip is None:
         _zip = open(path, "rb")
     _zip.seek(start)
@@ -179,10 +189,13 @@ def shrink(job):
     try:
         raw = zlib.decompress(body, -15) if method == 8 else body
         im = Image.open(io.BytesIO(raw)).convert("RGB")
-        h = round(PHOTO_WIDTH * im.height / im.width)
-        im = im.resize((PHOTO_WIDTH, h), Image.LANCZOS)
+        cut = cutout(im, *size)
+        if cut is None:
+            # Fond complexe : photo gardee entiere, au meme format.
+            cut = im.copy()
+            cut.thumbnail(size, Image.LANCZOS)
         buf = io.BytesIO()
-        im.save(buf, "WEBP", quality=PHOTO_QUALITY, method=5)
+        cut.save(buf, "WEBP", quality=quality, method=6, alpha_quality=70)
         return entry, buf.getvalue()
     except Exception:
         return entry, None
@@ -192,8 +205,13 @@ def build_packs(zip_path, out):
     data, starts = photo_starts()
     pop = popularity(data)
     order = sorted(pop, key=lambda e: (-pop[e], e))
-    jobs = [(zip_path, e, starts[e], starts[e + 1]) for e in order]
-    folder = os.path.join(out, "photos")
+    def tier(rank):
+        for limit, size, quality in PHOTO_TIERS:
+            if limit is None or rank < limit:
+                return size, quality
+
+    jobs = [(zip_path, e, starts[e], starts[e + 1], tier(rank)) for rank, e in enumerate(order)]
+    folder = os.path.join(out, PHOTO_DIR)
     os.makedirs(folder)
     packs, current, size, total, missing = [], [], 0, 0, 0
     fh = None
@@ -223,7 +241,8 @@ def build_packs(zip_path, out):
             if (i + 1) % 2000 == 0:
                 print(f"  {i + 1} / {len(jobs)} photos", file=sys.stderr)
     close()
-    index = {"v": data["v"], "type": "image/webp", "packs": packs}
+    # cut : flacons detoures (fond transparent), l'app n'a plus besoin de fondre le blanc.
+    index = {"v": data["v"], "type": "image/webp", "cut": True, "packs": packs}
     with open(os.path.join(folder, "index.json"), "w", encoding="utf-8") as fh2:
         json.dump(index, fh2, separators=(",", ":"))
     return len(jobs) - missing, missing, len(packs), total
@@ -241,7 +260,7 @@ def main():
         shutil.rmtree(out)
     os.makedirs(out)
     names = copy_app(args.dist, out)
-    write_index(args.dist, out, names, "photos/" if args.photos else None)
+    write_index(args.dist, out, names, f"{PHOTO_DIR}/" if args.photos else None)
     print(f"app copiee ({len(names)} fichiers de code)", file=sys.stderr)
     if args.photos:
         ok, missing, n, total = build_packs(args.photos, out)

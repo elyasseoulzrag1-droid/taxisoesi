@@ -1,4 +1,5 @@
 import { AXES, type Db, findNote, N_AXES, type Perfume, traitsOf } from './db';
+import { isNiche } from './niche';
 import { SCENTS } from './scents';
 import type { Prefs, Status, StatusEntry } from './store';
 
@@ -202,29 +203,56 @@ export function ranked(db: Db, scores: Float32Array, profile: Profile, limit = 3
   return idx.slice(0, limit);
 }
 
-/** Paquet de cartes a swiper : surtout les meilleures affinites, un peu de decouverte. */
-export function buildDeck(db: Db, scores: Float32Array, profile: Profile, exclude: Set<number>, count = 12): number[] {
-  const order = ranked(db, scores, profile, 4000).filter((i) => !exclude.has(i));
+export interface DeckOptions {
+  /** boost : la niche est mise en avant ; only : rien qu'elle ; all : aucun traitement particulier. */
+  niche: 'boost' | 'only' | 'all';
+  /** Filtre supplementaire (filtres choisis dans « Decouvrir »). */
+  filter?: (p: Perfume) => boolean;
+}
+
+/**
+ * Paquet de cartes a swiper : surtout les meilleures affinites, un peu de decouverte.
+ * En mode « boost », deux cartes sur trois viennent des meilleures maisons de niche.
+ */
+export function buildDeck(
+  db: Db,
+  scores: Float32Array,
+  profile: Profile,
+  exclude: Set<number>,
+  count = 12,
+  opts: DeckOptions = { niche: 'boost' },
+): number[] {
+  const accept = (p: Perfume) =>
+    isWearable(p) && (opts.niche !== 'only' || isNiche(db, p)) && (!opts.filter || opts.filter(p));
+  const order = ranked(db, scores, profile, 6000, accept).filter((i) => !exclude.has(i));
   const top = order.slice(0, 450);
   const wild = order.slice(450, 4000);
+  const niche = opts.niche === 'boost' ? order.filter((i) => isNiche(db, db.perfumes[i])).slice(0, 300) : [];
   const deck: number[] = [];
   const used = new Set<number>();
-  const best = top.length ? scores[top[0]] : 1;
   let lastBrand = -1;
   let guard = 0;
   while (deck.length < count && guard++ < 2000) {
-    const fromWild = wild.length > 0 && deck.length % 6 === 5;
-    const pool = fromWild ? wild : top;
+    const slot = deck.length;
+    const pool = wild.length > 0 && slot % 6 === 5 ? wild : niche.length > 0 && slot % 3 !== 2 ? niche : top;
     if (pool.length === 0) break;
+    const best = scores[pool[0]];
     // Tirage pondere
     let total = 0;
     const weights = pool.map((i) => {
       const p = db.perfumes[i];
-      const w = used.has(i) || p.brandId === lastBrand ? 0 : Math.exp((scores[i] - best) / 0.06) * (p.notable ? 1.8 : 1);
+      const w =
+        used.has(i) || p.brandId === lastBrand ? 0 : Math.exp((scores[i] - best) / 0.06) * (p.notable ? 1.8 : 1);
       total += w;
       return w;
     });
-    if (total === 0) break;
+    if (total === 0) {
+      if (pool === top) break;
+      // Ce tiroir est epuise : on continue avec le classement general.
+      if (pool === niche) niche.length = 0;
+      else wild.length = 0;
+      continue;
+    }
     let r = Math.random() * total;
     let pick = pool[0];
     for (let k = 0; k < pool.length; k++) {

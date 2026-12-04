@@ -12,7 +12,10 @@ Nom provisoire, facile à changer dans `app.json`.
   au doigt, notes favorites et à éviter, saison, moment, critères spéciaux.
 - **Découvrir** : paquet de cartes à swiper. Droite : j'aime. Gauche : bof. Haut : à tester.
   Boutons pour annuler, mettre en fétiche, et un mode « Sortir de ma zone » qui propose
-  volontairement l'inverse de vos goûts.
+  volontairement l'inverse de vos goûts. La parfumerie de niche est mise en avant (deux cartes sur
+  trois viennent de 199 maisons de niche, repérées par un badge). Le bouton « Filtres » permet de
+  choisir : niche en avant, uniquement ou sans priorité, genre, familles, budget, saison, moment
+  et époque, avec le nombre de parfums qui correspondent.
 - **Pour moi** : votre meilleure piste mise en avant, puis tous les parfums classés par affinité (en %),
   filtrables par famille ou par maisons suivies.
 - **Explorer** : 40 592 parfums et 1 758 maisons, recherche sans accents ni majuscules,
@@ -147,6 +150,10 @@ en cache sur le téléphone. Sans connexion ou sans photo, le flacon illustré s
 - Régénérer l'association après `build:db` : `npm run build:photos` (option `--verifier 200` pour
   télécharger 200 photos au hasard et vérifier qu'elles sont lisibles). Sortie : `src/data/photos.json`.
 - Le chargement est dans `src/lib/photos.ts`, l'affichage dans `src/components/PerfumeArt.tsx`.
+- Version artefact : chaque flacon est détouré (`scripts/cutout.py` : fond retiré depuis les bords,
+  contour net et anticrénelé, verre clair préservé), recadré et posé en bas d'un cadre transparent.
+  Les flacons s'affichent ainsi sans aucun fond derrière eux. Ailleurs, la photo garde son fond blanc,
+  fondu dans la couleur de dessous.
 
 ### Attention à la licence avant de vendre l'app
 

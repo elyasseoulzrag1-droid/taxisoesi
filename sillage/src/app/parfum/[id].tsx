@@ -23,6 +23,7 @@ import {
 import { descriptionOf, fragranticaUrl, getDb, type Perfume, traitsOf, vecOf } from '../../lib/db';
 import { TIER_LABEL, TIER_RANGE, tierOf } from '../../lib/prices';
 import { useReco } from '../../lib/hooks';
+import { isNiche } from '../../lib/niche';
 import { affinityPct, similar } from '../../lib/reco';
 import { type Status, useStore } from '../../lib/store';
 import { colors, fonts, gutter, lightness, radius, shadow, softShadow } from '../../lib/theme';
@@ -129,7 +130,7 @@ function PerfumeDetail({ p }: { p: Perfume }) {
           colors={artGradient(p, 0.92, 0.62)}
           style={[styles.art, { height: artH, paddingTop: insets.top }]}
         >
-          <PerfumeArt perfume={p} size={artH * 0.64} photoSize={artH - insets.top - 40} />
+          <PerfumeArt perfume={p} size={artH * 0.64} photoSize={artH - insets.top - 56} ground />
           <AffinityPill value={affinityPct(scores[p.id])} style={[styles.affinity, { top: insets.top + 16 }]} />
         </LinearGradient>
 
@@ -143,6 +144,7 @@ function PerfumeDetail({ p }: { p: Perfume }) {
             <Badge icon={GENDER_ICON[p.gender]} />
             {p.year ? <Badge label={String(p.year)} /> : null}
             {tier ? <Badge label={TIER_LABEL[tier]} /> : null}
+            {isNiche(db, p) ? <Badge label="Niche" /> : null}
           </View>
           {frag && frag.votes > 0 ? (
             <View style={styles.rating}>

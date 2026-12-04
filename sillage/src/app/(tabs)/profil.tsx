@@ -12,6 +12,7 @@ import { Shelf } from '../../components/Shelf';
 import { Card, NoteBubble, PerfumeRow, RoundIcon, SectionTitle } from '../../components/ui';
 import { getDb } from '../../lib/db';
 import { useReco } from '../../lib/hooks';
+import { photosAreCut } from '../../lib/photos';
 import { favoriteHouses, levelOf, personaOf, rhythmOf, signatureNotes, signatureOf } from '../../lib/persona';
 import { affinityPct, isWearable, ranked, suggestedNotes } from '../../lib/reco';
 import { useStore } from '../../lib/store';
@@ -274,7 +275,7 @@ export default function Profil() {
         {signature ? (
           <Tap onPress={() => router.push(`/parfum/${signature.id}`)} scaleTo={0.98}>
             <LinearGradient colors={[colors.dark, '#3A2F25']} style={styles.signature}>
-              <View style={styles.signatureArt}>
+              <View style={[styles.signatureArt, photosAreCut() && styles.signatureArtBare]}>
                 <PerfumeArt perfume={signature} size={120} photoSize={150} />
               </View>
               <View style={{ flex: 1, paddingLeft: 16 }}>
@@ -708,6 +709,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  // Flacon detoure : il se pose directement sur la carte sombre.
+  signatureArtBare: { backgroundColor: 'transparent', overflow: 'visible' },
   signatureKicker: {
     fontFamily: fonts.sansMedium,
     fontSize: 11,

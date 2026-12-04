@@ -1,15 +1,17 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useIsFocused } from 'expo-router';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { artGradient, PerfumeArt } from '../../components/PerfumeArt';
+import { FilterSheet } from '../../components/FilterSheet';
+import { PerfumeArt } from '../../components/PerfumeArt';
 import { Icon, type IconName } from '../../components/Icon';
 import { SwipeDeck, type SwipeDeckHandle, type SwipeDir } from '../../components/SwipeDeck';
 import { Tap } from '../../components/motion';
 import { AffinityPill, EmptyState, PerfumeMeta, PrimaryButton, RoundIcon, Segmented } from '../../components/ui';
 import { getDb, type Perfume } from '../../lib/db';
+import { activeFilterCount, matchesFilters } from '../../lib/filters';
 import { computeReco, currentInput } from '../../lib/hooks';
+import { isNiche } from '../../lib/niche';
 import { affinityPct, buildDeck } from '../../lib/reco';
 import { type Status, useStore } from '../../lib/store';
 import { colors, fonts, gutter, radius, shadow, softShadow } from '../../lib/theme';
@@ -29,6 +31,7 @@ const DIR_STATUS: Record<SwipeDir, Status> = {
 function prefsSignature(): string {
   const s = useStore.getState();
   return JSON.stringify([
+    s.deckFilters,
     s.radar,
     s.favNotes,
     s.avoidNotes,
@@ -46,7 +49,9 @@ function prefsSignature(): string {
 function makeCards(exclude: Set<number>, count = 12): Card[] {
   const db = getDb();
   const { profile, scores } = computeReco(currentInput());
-  return buildDeck(db, scores, profile, exclude, count).map((id) => ({
+  const f = useStore.getState().deckFilters;
+  const filter = activeFilterCount(f) > 0 ? (p: Perfume) => matchesFilters(db, f, p) : undefined;
+  return buildDeck(db, scores, profile, exclude, count, { niche: f.niche, filter }).map((id) => ({
     id,
     pct: affinityPct(scores[id]),
   }));
@@ -59,8 +64,12 @@ export default function Discover() {
   const explore = useStore((s) => s.explore);
   const swipes = useStore((s) => s.swipes);
   const setStatus = useStore((s) => s.setStatus);
+  const deckFilters = useStore((s) => s.deckFilters);
+  const nFilters = activeFilterCount(deckFilters);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const sig = useStore((s) =>
     JSON.stringify([
+      s.deckFilters,
       s.radar,
       s.favNotes,
       s.avoidNotes,
@@ -136,12 +145,20 @@ export default function Discover() {
           <Text style={styles.title}>Découvrir</Text>
         </View>
         <RoundIcon icon="refresh" onPress={rebuild} label="Nouveau paquet" />
-        <RoundIcon
-          icon="gear"
-          onPress={() => router.push('/preferences')}
-          label="Préférences"
-          style={{ marginLeft: 10 }}
-        />
+        <Tap
+          onPress={() => setFiltersOpen(true)}
+          scaleTo={0.92}
+          style={[styles.filterBtn, nFilters > 0 && styles.filterBtnOn]}
+          accessibilityLabel={nFilters > 0 ? `Filtres (${nFilters})` : 'Filtres'}
+        >
+          <Icon name="filter" size={17} color={nFilters > 0 ? colors.white : colors.ink} strokeWidth={1.7} />
+          <Text style={[styles.filterText, nFilters > 0 && { color: colors.white }]}>Filtres</Text>
+          {nFilters > 0 ? (
+            <View style={styles.filterCount}>
+              <Text style={styles.filterCountText}>{nFilters}</Text>
+            </View>
+          ) : null}
+        </Tap>
       </View>
 
       <Segmented
@@ -167,12 +184,27 @@ export default function Discover() {
             renderCard={(c, isTop) => <DiscoverCard p={db.perfumes[c.id]} pct={c.pct} height={deckH} isTop={isTop} />}
           />
         ) : deckH > 0 ? (
-          <EmptyState
-            icon="fan"
-            title="Plus rien à proposer"
-            text="Élargissez vos préférences ou relancez un nouveau paquet."
-            action={<PrimaryButton label="Nouveau paquet" onPress={rebuild} style={{ marginTop: 20 }} />}
-          />
+          nFilters > 0 ? (
+            <EmptyState
+              icon="filter"
+              title="Rien avec ces filtres"
+              text="Vous avez déjà vu tous les parfums qui correspondent. Élargissez un peu vos filtres."
+              action={
+                <PrimaryButton
+                  label="Modifier les filtres"
+                  onPress={() => setFiltersOpen(true)}
+                  style={{ marginTop: 20 }}
+                />
+              }
+            />
+          ) : (
+            <EmptyState
+              icon="fan"
+              title="Plus rien à proposer"
+              text="Élargissez vos préférences ou relancez un nouveau paquet."
+              action={<PrimaryButton label="Nouveau paquet" onPress={rebuild} style={{ marginTop: 20 }} />}
+            />
+          )
         ) : null}
       </View>
 
@@ -201,6 +233,13 @@ export default function Discover() {
           label="Fétiche"
         />
       </View>
+
+      <FilterSheet
+        visible={filtersOpen}
+        value={deckFilters}
+        onClose={() => setFiltersOpen(false)}
+        onApply={(f) => useStore.getState().setDeckFilters(f)}
+      />
     </View>
   );
 }
@@ -249,10 +288,11 @@ const DiscoverCard = memo(function DiscoverCard({
   const db = getDb();
   const artH = height - INFO_H;
   const notes = p.notes.slice(0, 8).map((n) => db.notes[n]);
+  const niche = isNiche(db, p);
   return (
     <View style={[styles.card, isTop ? shadow : softShadow]}>
-      <LinearGradient colors={artGradient(p, 0.9, 0.68)} style={[styles.art, { height: artH }]}>
-        <PerfumeArt perfume={p} size={Math.min(artH * 0.8, 250)} photoSize={Math.min(artH - 20, 360)} />
+      <View style={[styles.art, { height: artH }]}>
+        <PerfumeArt perfume={p} size={Math.min(artH * 0.8, 250)} photoSize={Math.min(artH - 34, 360)} ground />
         <AffinityPill value={affinity} style={styles.affinity} />
         <Tap
           style={styles.more}
@@ -264,11 +304,19 @@ const DiscoverCard = memo(function DiscoverCard({
           <Text style={styles.moreText}>Fiche</Text>
           <Icon name="chevron" size={13} strokeWidth={1.8} />
         </Tap>
-      </LinearGradient>
+      </View>
       <View style={styles.info}>
-        <Text style={styles.brand} numberOfLines={1}>
-          {p.brand}
-        </Text>
+        <View style={styles.brandRow}>
+          <Text style={styles.brand} numberOfLines={1}>
+            {p.brand}
+          </Text>
+          {niche ? (
+            <View style={styles.nicheTag}>
+              <Icon name="sparkle" size={11} color={colors.champagne} strokeWidth={1.8} />
+              <Text style={styles.nicheText}>Niche</Text>
+            </View>
+          ) : null}
+        </View>
         <Text style={styles.name} numberOfLines={2}>
           {p.name}
         </Text>
@@ -331,20 +379,53 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     overflow: 'hidden',
   },
-  art: { alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 10 },
+  art: { alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 14 },
   affinity: {
     position: 'absolute',
     top: 14,
     left: 14,
-    backgroundColor: 'rgba(255,255,255,0.92)',
   },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nicheTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: colors.accentSoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  nicheText: { fontFamily: fonts.sansMedium, fontSize: 10.5, color: colors.champagne, letterSpacing: 0.4 },
+  filterBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 40,
+    paddingHorizontal: 14,
+    marginLeft: 10,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+    ...softShadow,
+  },
+  filterBtnOn: { backgroundColor: colors.ink },
+  filterText: { fontFamily: fonts.sansMedium, fontSize: 14, color: colors.ink },
+  filterCount: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 5,
+    backgroundColor: colors.champagne,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterCountText: { fontFamily: fonts.sansMedium, fontSize: 11, color: colors.white },
   more: {
     position: 'absolute',
     top: 14,
     right: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: colors.surface,
     borderRadius: radius.pill,
     paddingLeft: 12,
     paddingRight: 8,
@@ -392,6 +473,13 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
   },
-  dot: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(28,25,21,0.18)',
+  },
   noteText: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.inkSoft },
 });

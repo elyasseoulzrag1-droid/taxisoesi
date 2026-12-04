@@ -18,7 +18,8 @@ import { Platform } from 'react-native';
  *
  * Version artefact claude.ai (sans acces a Internet) : la page fixe `window.__SILLAGE_PHOTOS__`.
  * Une adresse : les photos sont lues dans les paquets publies avec l'app (scripts/build_artifact.py).
- * `false` : pas de photos, les flacons sont illustres.
+ * `false` : pas de photos, les flacons sont illustres. `window.__SILLAGE_PHOTO_CUT__` indique que
+ * ces photos sont detourees.
  */
 
 interface PhotoData {
@@ -70,6 +71,15 @@ function photoSource(): Source {
       typeof flag === 'string' ? { kind: 'packs', base: flag } : flag === false ? { kind: 'none' } : { kind: 'archive' };
   }
   return source;
+}
+
+/**
+ * Photos detourees (fond transparent, flacon pose en bas du cadre) : version artefact, dont les
+ * paquets sont prepares par scripts/build_artifact.py. Ailleurs, les photos gardent leur fond blanc.
+ */
+export function photosAreCut(): boolean {
+  if (photoSource().kind !== 'packs' || typeof window === 'undefined') return false;
+  return (window as unknown as { __SILLAGE_PHOTO_CUT__?: boolean }).__SILLAGE_PHOTO_CUT__ === true;
 }
 
 export function hasPhoto(id: number | undefined): boolean {
