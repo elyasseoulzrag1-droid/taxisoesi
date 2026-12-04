@@ -52,6 +52,27 @@ Elle est hébergée gratuitement par [Netlify](https://www.netlify.com), qui la 
 Les données (profil, collection, avis) restent sur le téléphone, dans cette app web. La version web
 n'a pas les vibrations ; tout le reste est identique.
 
+### Version artefact claude.ai
+
+L'app peut aussi être publiée comme artefact claude.ai : une page privée qui s'ouvre dans l'app Claude
+ou dans Safari, sans hébergement. Un artefact n'a pas accès à Internet, donc les photos sont publiées
+avec l'app : réduites à 300 px de large (WebP, environ 6 Ko) et regroupées en paquets d'environ 500 Ko,
+les parfums les plus connus d'abord.
+
+```bash
+npx expo export --platform web
+npm run build:artifact -- --photos chemin/vers/images.zip   # archive de doevent/perfume, 875 Mo
+```
+
+Le dossier `artifact/` (index.html, `app/`, `assets/`, `photos/`, environ 380 fichiers et 183 Mo) se
+publie tel quel, en plusieurs envois (64 Mo au plus par envoi). Sans `--photos`, les flacons sont
+illustrés. Les données sont gardées dans le navigateur de chaque personne qui ouvre la page.
+
+Adaptations faites par `scripts/build_artifact.py` : le code est renommé (les noms commençant par « _ »
+sont réservés), les adresses deviennent relatives, et la page fixe son adresse de base avant d'afficher
+l'accueil. Les paquets de photos portent l'extension `.webp` : seuls les types de fichiers du web sont
+acceptés, et le serveur sait alors renvoyer une seule photo par requête partielle.
+
 ## Lancer l'app sur votre iPhone (sans Mac)
 
 1. Installez **Expo Go** depuis l'App Store sur l'iPhone.
@@ -174,7 +195,7 @@ src/app/           écrans (Expo Router)
   dressing.tsx     statistiques de la collection
 src/components/    radar, photo ou flacon illustré, cartes à swiper, illustrations d'odeurs, interface
 src/lib/           base de parfums, moteur de recommandation, stockage
-scripts/           construction de la base, association des photos, génération de l'icône
+scripts/           construction de la base, association des photos, icône, version artefact
 ```
 
 ## Pistes pour la suite

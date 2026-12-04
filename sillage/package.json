@@ -40,7 +40,8 @@
     "export:web": "expo export --platform web",
     "build:db": "python3 scripts/build_db.py",
     "build:photos": "python3 scripts/build_photos.py",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "build:artifact": "python3 scripts/build_artifact.py"
   },
   "private": true
 }

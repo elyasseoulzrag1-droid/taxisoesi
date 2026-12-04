@@ -15,6 +15,10 @@ import { Platform } from 'react-native';
  *
  * Pour passer plus tard sur votre propre hebergement (CDN), il suffit de remplacer
  * `download()` par une simple adresse d'image par parfum.
+ *
+ * Version artefact claude.ai (sans acces a Internet) : la page fixe `window.__SILLAGE_PHOTOS__`.
+ * Une adresse : les photos sont lues dans les paquets publies avec l'app (scripts/build_artifact.py).
+ * `false` : pas de photos, les flacons sont illustres.
  */
 
 interface PhotoData {
@@ -52,8 +56,24 @@ function entryOf(id: number): number {
   return (d.p[id] ?? 0) - 1;
 }
 
+/** Ou trouver les photos : archive en ligne, paquets publies avec l'app, ou aucune. */
+type Source = { kind: 'archive' } | { kind: 'packs'; base: string } | { kind: 'none' };
+
+let source: Source | null = null;
+function photoSource(): Source {
+  if (!source) {
+    const flag =
+      Platform.OS === 'web' && typeof window !== 'undefined'
+        ? (window as unknown as { __SILLAGE_PHOTOS__?: string | false }).__SILLAGE_PHOTOS__
+        : undefined;
+    source =
+      typeof flag === 'string' ? { kind: 'packs', base: flag } : flag === false ? { kind: 'none' } : { kind: 'archive' };
+  }
+  return source;
+}
+
 export function hasPhoto(id: number | undefined): boolean {
-  return id !== undefined && entryOf(id) >= 0;
+  return id !== undefined && photoSource().kind !== 'none' && entryOf(id) >= 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -171,7 +191,106 @@ function unzipRecord(rec: Uint8Array): Uint8Array {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Paquets de photos (version artefact)
+
+interface PackIndex {
+  type: string;
+  /** Pour chaque paquet : [photo, taille, photo, taille...] dans l'ordre du fichier. */
+  packs: number[][];
+}
+
+interface PackSlot {
+  pack: number;
+  start: number;
+  length: number;
+}
+
+const MAX_PACKS = 40;
+
+let packIndex: Promise<{ type: string; slots: Map<number, PackSlot> }> | null = null;
+/** Paquets lus en entier (quand le serveur ignore les requetes partielles), les plus recents en dernier. */
+const packCache = new Map<number, Promise<ArrayBuffer>>();
+let rangeOk: boolean | null = null;
+
+function loadPackIndex(base: string) {
+  if (!packIndex) {
+    packIndex = (async () => {
+      const res = await globalThis.fetch(`${base}index.json`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const idx = (await res.json()) as PackIndex;
+      const slots = new Map<number, PackSlot>();
+      idx.packs.forEach((list, pack) => {
+        let start = 0;
+        for (let i = 0; i < list.length; i += 2) {
+          slots.set(list[i], { pack, start, length: list[i + 1] });
+          start += list[i + 1];
+        }
+      });
+      return { type: idx.type, slots };
+    })();
+    packIndex.catch(() => {
+      packIndex = null;
+    });
+  }
+  return packIndex;
+}
+
+function wholePack(url: string, pack: number): Promise<ArrayBuffer> {
+  let p = packCache.get(pack);
+  if (p) {
+    packCache.delete(pack);
+  } else {
+    p = globalThis.fetch(url).then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.arrayBuffer();
+    });
+    p.catch(() => packCache.delete(pack));
+  }
+  packCache.set(pack, p);
+  if (packCache.size > MAX_PACKS) packCache.delete(packCache.keys().next().value!);
+  return p;
+}
+
+function isWebp(b: Uint8Array) {
+  return b.length > 12 && b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45;
+}
+
+async function fromPack(base: string, entry: number): Promise<string> {
+  const { type, slots } = await loadPackIndex(base);
+  const slot = slots.get(entry);
+  if (!slot) throw new Error('photo absente');
+  const url = `${base}${slot.pack}.webp`;
+  const end = slot.start + slot.length;
+  let bytes: Uint8Array | null = null;
+  if (rangeOk !== false && !packCache.has(slot.pack)) {
+    // Requete partielle : seulement les octets de la photo.
+    const res = await globalThis.fetch(url, { headers: { Range: `bytes=${slot.start}-${end - 1}` } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buf = await res.arrayBuffer();
+    if (res.status === 206 && buf.byteLength === slot.length && isWebp(new Uint8Array(buf))) {
+      rangeOk = true;
+      bytes = new Uint8Array(buf);
+    } else if (res.status === 200 && buf.byteLength >= end) {
+      // Le serveur a renvoye le paquet entier : on le garde pour ses autres photos.
+      rangeOk = false;
+      packCache.set(slot.pack, Promise.resolve(buf));
+      bytes = new Uint8Array(buf, slot.start, slot.length);
+    } else {
+      rangeOk = false;
+    }
+  }
+  if (!bytes) bytes = new Uint8Array(await wholePack(url, slot.pack), slot.start, slot.length);
+  if (!isWebp(bytes)) throw new Error('photo illisible');
+  return URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
+}
+
+// ---------------------------------------------------------------------------
+
 async function download(entry: number): Promise<string> {
+  const src = photoSource();
+  if (src.kind === 'packs') return fromPack(src.base, entry);
+  if (src.kind === 'none') throw new Error('pas de photos');
   photoData();
   const s = starts!;
   const from = s[entry];
@@ -236,7 +355,7 @@ export type PhotoState = { status: 'none' } | { status: 'loading' } | { status: 
 export function usePhoto(id: number | undefined): PhotoState {
   const entry = id === undefined ? -1 : entryOf(id);
   const initial = (): PhotoState => {
-    if (entry < 0 || failed.has(entry)) return { status: 'none' };
+    if (entry < 0 || failed.has(entry) || photoSource().kind === 'none') return { status: 'none' };
     const uri = cachedUri(entry);
     return uri ? { status: 'ready', uri } : { status: 'loading' };
   };
@@ -244,7 +363,7 @@ export function usePhoto(id: number | undefined): PhotoState {
   const current = state.entry === entry ? state.photo : initial();
 
   useEffect(() => {
-    if (entry < 0) return;
+    if (entry < 0 || photoSource().kind === 'none') return;
     let alive = true;
     loadEntry(entry).then((uri) => {
       if (alive) setState({ entry, photo: uri ? { status: 'ready', uri } : { status: 'none' } });

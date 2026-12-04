@@ -43,3 +43,6 @@ yarn-error.*
 # donnees intermediaires des scripts
 scripts/cache/
 __pycache__/
+
+# version artefact claude.ai (scripts/build_artifact.py)
+artifact/
