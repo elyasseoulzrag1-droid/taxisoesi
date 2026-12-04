@@ -1,7 +1,8 @@
 # Sillage
 
-Application iPhone de découverte de parfums : on swipe des cartes comme sur une appli de rencontre,
-et les suggestions s'affinent selon votre profil olfactif, vos avis et les parfums que vous possédez.
+Application iPhone de découverte de **parfumerie de niche** : on swipe des cartes comme sur une appli de
+rencontre, et les suggestions s'affinent selon votre profil olfactif, vos avis et les parfums que vous
+possédez. Les grandes marques restent consultables par la recherche, mais ne sont pas mises en avant.
 
 Nom provisoire, facile à changer dans `app.json`.
 
@@ -12,14 +13,16 @@ Nom provisoire, facile à changer dans `app.json`.
   au doigt, notes favorites et à éviter, saison, moment, critères spéciaux.
 - **Découvrir** : paquet de cartes à swiper. Droite : j'aime. Gauche : bof. Haut : à tester.
   Boutons pour annuler, mettre en fétiche, et un mode « Sortir de ma zone » qui propose
-  volontairement l'inverse de vos goûts. La parfumerie de niche est mise en avant (deux cartes sur
-  trois viennent de 199 maisons de niche, repérées par un badge). Le bouton « Filtres » permet de
-  choisir : niche en avant, uniquement ou sans priorité, genre, familles, budget, saison, moment
-  et époque, avec le nombre de parfums qui correspondent.
-- **Pour moi** : votre meilleure piste mise en avant, puis tous les parfums classés par affinité (en %),
-  filtrables par famille ou par maisons suivies.
-- **Explorer** : 40 592 parfums et 1 758 maisons, recherche sans accents ni majuscules,
-  et les outils (dupes, comparateur, sommelier, layering).
+  volontairement l'inverse de vos goûts. Les cartes viennent de la sélection Sillage : maisons de niche
+  référencées sur Fragrantica et collections privées des grandes maisons (repérées par un badge).
+  Chaque carte dit pourquoi elle vous est proposée (« Proche de Gypsy Water, de votre collection »,
+  « Vos notes : vanille, ambre »), avec l'affinité, le sillage et la tenue votés, la note des membres,
+  le nez et vos notes aimées en noir. Le bouton « Filtres » permet de choisir : sélection, niche seule
+  ou toutes les maisons, genre, familles, budget, saison, moment et époque.
+- **Pour moi** : votre meilleure piste mise en avant (avec la raison), puis la sélection niche classée par
+  affinité (deux parfums par maison au plus), filtrable par famille ou par maisons suivies.
+- **Explorer** : près de 53 000 parfums, recherche sans accents ni majuscules, les maisons de niche les
+  plus suivies et les outils (dupes, comparateur, sommelier, layering).
 - **Fiche parfum** : note et nombre d'avis Fragrantica, accords principaux, pyramide tête, cœur et fond,
   le nez, radar « profil d'odeurs », famille olfactive, saison, moment, sillage, tenue, prix estimé,
   histoire, parfums similaires, bouton « Voir sur Fragrantica ».
@@ -27,11 +30,14 @@ Nom provisoire, facile à changer dans `app.json`.
   avec le pourcentage de ressemblance et l'économie estimée.
 - **Comparateur** : deux parfums côte à côte, ressemblance globale et détaillée (notes olfactives,
   accords et profil, évolution sur la peau, tenue, sillage), notes partagées, économie potentielle.
-- **Sommelier** : on décrit ce qu'on cherche en français (« un parfum féminin, sensuel, gourmand, avec
-  un sillage puissant », « comme Baccarat Rouge 540 mais pas cher ») et l'app comprend les critères.
-  Tout est calculé sur le téléphone, sans serveur ni clé d'API.
-- **Layering** : les meilleures associations entre vos parfums (ordre de vaporisation, notes qui font
-  le lien, résultat attendu), ou autour d'un parfum précis.
+- **Sommelier** : on décrit ce qu'on cherche en français (« un oud framboise, sans vanille », « une
+  nouveauté boisée pour l'hiver », « comme Baccarat Rouge 540 mais pas cher ») et l'app comprend les
+  critères. Très strict : chaque note demandée doit être présente, et un parfum dominé par une note non
+  demandée (la vanille dans un « oud framboise ») recule. Accessible partout par une bulle noire au-dessus
+  des onglets, qui s'annonce une fois à chaque ouverture. Tout est calculé sur le téléphone.
+- **Layering** : un « fond » et un « voile » posés dans deux arches, l'harmonie en grand, la composition
+  détaillée, le rituel de vaporisation et les notes du duo. Des accords de niche autour d'un parfum
+  choisi, des duos signature et des associations avec votre collection.
 - **Analyse du dressing** : statistiques de la collection (familles, saisons, moments, accords signature,
   valeur estimée) et ce qui manque, avec des suggestions pour compléter.
 - **Page maison** : tous ses parfums triés par affinité, date ou nom, bouton « Suivre ».
@@ -44,7 +50,8 @@ Nom provisoire, facile à changer dans `app.json`.
   notes signature, rythme (saisons, moments, sillage, tenue), maisons préférées, aperçu de l'étagère
   et prochain coup de cœur.
 
-Interface : une seule palette chaude (ivoire, encre, champagne), des cartes arrondies, des transitions
+Interface : noir et blanc uniquement, esprit maison de luxe (titres en petites capitales espacées,
+chiffres fins, boutons carrés noirs, panneaux noirs en arche), typographie Jost, des transitions
 douces entre les écrans et une réponse au toucher sur chaque bouton. Les calculs de recommandation
 passent après l'animation pour que l'app reste fluide.
 
@@ -114,7 +121,7 @@ npx eas-cli@latest submit --platform ios
 
 ## Données
 
-Deux jeux de données ouverts, fusionnés par `scripts/build_db.py` :
+Trois jeux de données ouverts, fusionnés par `scripts/build_db.py` :
 
 1. [`doevent/perfume`](https://huggingface.co/datasets/doevent/perfume) sur Hugging Face (licence MIT) :
    maison, nom, année, genre, familles, notes, origine, description (26 248 parfums).
@@ -122,16 +129,28 @@ Deux jeux de données ouverts, fusionnés par `scripts/build_db.py` :
    sur Kaggle (licence **CC BY-NC-SA 4.0**, 24 063 parfums) : notes de tête, cœur et fond, 5 accords
    principaux, parfumeurs, note moyenne et nombre d'avis des membres, adresse de la fiche Fragrantica.
    9 502 parfums existants ont été enrichis et 14 344 ajoutés (dont Zara, Lattafa, Maison Alhambra…).
+3. [`dataset_Fragrantica_perfumes`](https://github.com/aStyxxx/dataset_Fragrantica_perfumes) sur GitHub
+   (aStyxxx, 33 113 parfums ayant au moins 50 avis, sorties jusqu'en 2026 ; **licence non précisée**,
+   à vérifier avant tout usage commercial) : accords pondérés, notes classées par intensité, sillage,
+   tenue et rapport qualité-prix votés par les membres, popularité. 20 668 parfums mis à jour et
+   12 433 ajoutés (Kryptonite de Khalil T., Santal de Paris de Place de la Rêverie…).
+
+Chaque maison est classée par `scripts/brand_tiers.py` : niche, collection privée d'une grande maison,
+grande maison, grand public, inspirations (dupes) ou inconnue. Seules la niche et les collections
+privées sont suggérées (swipe, Pour moi, sommelier, layering) ; les parfums pour enfants, brumes,
+coffrets et doublons sont écartés. Les dupes, eux, mettent en avant les maisons moins chères.
 
 Le site Fragrantica n'est pas aspiré directement : ses conditions d'utilisation l'interdisent et les photos
 de flacons sont protégées. L'app utilise ce jeu de données publié, et renvoie vers la fiche Fragrantica.
 
-- Régénérer la base : `npm run build:db -- chemin/vers/perfumes.jsonl chemin/vers/fra_cleaned.csv`
-  (le second fichier est facultatif). Sorties dans `src/data/` : `perfumes.json`, `descriptions.json`,
+- Régénérer la base : `npm run build:db -- chemin/vers/perfumes.jsonl chemin/vers/fra_cleaned.csv chemin/vers/perfumes_actual.csv`
+  (les deux derniers fichiers sont facultatifs ; l'ordre des parfums existants ne change jamais, les
+  photos y sont rattachées par position). Sorties dans `src/data/` : `perfumes.json`, `descriptions.json`,
   `fragrantica.json`. Les notes (près de 300) et les accords sont traduits en français
   (tables dans `scripts/build_db.py` et `scripts/frag_data.py`).
 - Pyramide officielle quand le parfum vient de Fragrantica, sinon **estimée** à partir des notes.
-  Sillage, tenue, saison et moment sont toujours **estimés**. L'app l'indique à chaque fois.
+  Sillage et tenue viennent des votes des membres quand ils existent ; sinon, comme la saison et le
+  moment, ils sont **estimés**. L'app l'indique à chaque fois.
 - Prix : **gammes estimées par maison** (€ à €€€€, prix indicatif pour 100 ml) dans `src/lib/prices.ts`,
   faute de base de prix ouverte. À remplacer par une vraie source marchande si besoin.
 - Les descriptions sont en anglais (texte d'origine).
@@ -190,7 +209,10 @@ Le code est dans `src/lib/reco.ts`. Les accords Fragrantica comptent fortement d
   pour Aventus…).
 - **Sommelier** (`src/lib/sommelier.ts`) : reconnaissance de mots-clés (familles, ambiances comme
   « sensuel » ou « élégant », près de 300 notes, négations comme « sans patchouli », saison, moment,
-  sillage, tenue, budget, « comme tel parfum »). Un vrai modèle d'IA pourra être branché plus tard,
+  sillage, tenue, budget, nouveautés, maison citée, « comme tel parfum »). Toutes les notes citées sont
+  exigées, leur place compte (note dominante, pyramide, simple mention), et les notes dominantes non
+  demandées pénalisent. La recherche reste dans la niche et ne s'élargit aux grandes maisons que si
+  moins de quatre parfums répondent à tout (l'écran le dit). Un vrai modèle d'IA pourra être branché plus tard,
   mais il demandera un serveur et une clé d'API.
 - **Layering** (`src/lib/layering.ts`) : harmonie des notes, complémentarité des profils, associations
   classiques (vanille et agrumes, rose et bois…), le plus riche est vaporisé en premier.

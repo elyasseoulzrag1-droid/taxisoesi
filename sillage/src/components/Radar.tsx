@@ -8,7 +8,7 @@ import { AXIS_ICONS, Icon } from './Icon';
 const angle = (i: number) => ((-90 + i * 45) * Math.PI) / 180;
 
 /** Couleur de chaque axe (agrumes, animales, boisees, epicees, florales, fruitees, sucrees, vertes). */
-export const AXIS_COLORS = ['#E5CF62', '#A88E72', '#7E7454', '#C9705F', '#E3A3AE', '#E7A86B', '#C48E8E', '#8DBE84'];
+export const AXIS_COLORS = ['#C9C9C9', '#939393', '#737373', '#898989', '#B7B7B7', '#B4B4B4', '#9E9E9E', '#A9A9A9'];
 
 interface Props {
   values: number[];
@@ -82,7 +82,7 @@ export function Radar({ values, size = 300, variant = 'dark', onChange, compare,
   const comparePoly = compare ? compare.map((v, i) => pt(i, Math.max(0.03, v)).join(',')).join(' ') : null;
   const ring = dark ? 'rgba(255,255,255,0.22)' : colors.line;
   const stroke = dark ? colors.onDark : colors.champagne;
-  const fill = dark ? 'rgba(246,241,234,0.22)' : alpha(colors.champagne, 0.22);
+  const fill = dark ? 'rgba(242,242,242,0.22)' : alpha(colors.champagne, 0.22);
   const labelColor = dark ? colors.onDark : colors.inkSoft;
 
   return (
@@ -105,7 +105,7 @@ export function Radar({ values, size = 300, variant = 'dark', onChange, compare,
           <Polygon
             points={comparePoly}
             fill="none"
-            stroke={dark ? 'rgba(246,241,234,0.55)' : colors.faint}
+            stroke={dark ? 'rgba(242,242,242,0.55)' : colors.faint}
             strokeWidth={1.2}
             strokeDasharray="4,4"
           />

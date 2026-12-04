@@ -1,23 +1,31 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FadeIn, Tap } from '../components/motion';
-import { artBg, PerfumeArt } from '../components/PerfumeArt';
-import { Icon } from '../components/Icon';
+import { PerfumeArt } from '../components/PerfumeArt';
 import { PerfumePicker } from '../components/PerfumePicker';
-import { Header, PrimaryButton, SectionTitle } from '../components/ui';
-import { getDb } from '../lib/db';
-import { bestPairs, type LayerPair, popularIds } from '../lib/layering';
+import { Curve, Header } from '../components/ui';
+import { getDb, type Perfume } from '../lib/db';
+import { bestPairs, curatedIds, type LayerPair, layerPair, signatureDuos } from '../lib/layering';
 import { useStore } from '../lib/store';
-import { colors, fonts, gutter, radius, softShadow } from '../lib/theme';
+import { colors, fonts, gutter } from '../lib/theme';
 
+type Slot = 'a' | 'b';
+
+/**
+ * Layering : un compositeur a deux flacons, a la maniere d'une maison de parfum.
+ * On choisit deux parfums (ou un duo propose) ; l'ordre de pose est calcule (le plus riche d'abord).
+ */
 export default function LayeringScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
   const db = getDb();
-  const focus = params.id !== undefined && db.perfumes[Number(params.id)] ? Number(params.id) : null;
+  const start = params.id !== undefined && db.perfumes[Number(params.id)] ? Number(params.id) : null;
+  const [a, setA] = useState<number | null>(start);
+  const [b, setB] = useState<number | null>(null);
+  const [picking, setPicking] = useState<Slot | null>(null);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const owned = useStore((s) => s.owned);
   const statuses = useStore((s) => s.statuses);
-  const [picking, setPicking] = useState(false);
 
   const mine = useMemo(() => {
     const keys = new Set([
@@ -34,295 +42,546 @@ export default function LayeringScreen() {
     return ids;
   }, [db, owned, statuses]);
 
+  const pair = useMemo(
+    () => (a !== null && b !== null && a !== b ? layerPair(db, db.perfumes[a], db.perfumes[b]) : null),
+    [db, a, b],
+  );
+  const anchor = a ?? b;
+  const fromNiche = useMemo(() => {
+    if (anchor === null) return [];
+    const p = db.perfumes[anchor];
+    return bestPairs(
+      db,
+      curatedIds(db).filter((id) => db.perfumes[id].brandId !== p.brandId),
+      anchor,
+      10,
+    );
+  }, [db, anchor]);
   const fromMine = useMemo(() => {
-    const others = mine.filter((id) => id !== focus);
-    if (focus === null) return mine.length >= 2 ? bestPairs(db, mine, null, 20) : [];
-    return others.length ? bestPairs(db, others, focus, 12) : [];
-  }, [db, mine, focus]);
+    if (anchor === null) return mine.length >= 2 ? bestPairs(db, mine, null, 10) : [];
+    const others = mine.filter((id) => id !== anchor);
+    return others.length ? bestPairs(db, others, anchor, 10) : [];
+  }, [db, mine, anchor]);
+  const signature = useMemo(() => (anchor === null ? signatureDuos(db, 8) : []), [db, anchor]);
 
-  const fromPopular = useMemo(() => (focus !== null ? bestPairs(db, popularIds(db), focus, 8) : []), [db, focus]);
-  const p = focus !== null ? db.perfumes[focus] : null;
+  const base = pair ? db.perfumes[pair.base] : a !== null ? db.perfumes[a] : null;
+  const top = pair ? db.perfumes[pair.top] : b !== null ? db.perfumes[b] : null;
+
+  const load = (x: LayerPair) => {
+    setA(x.base);
+    setB(x.top);
+    scroll.current?.scrollTo({ y: 0, animated: true });
+  };
 
   return (
     <View style={styles.screen}>
       <Header title="Layering" back />
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <View style={styles.hero}>
-          <Icon name="layers" size={32} color={colors.champagne} />
-          <Text style={styles.heroText}>
-            Superposer deux parfums crée une signature unique. Vaporisez d’abord le plus riche, puis le plus léger
-            par-dessus.
+      <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
+        <View style={styles.intro}>
+          <Text style={styles.kicker}>L’art de la superposition</Text>
+          <Text style={styles.introText}>
+            Deux parfums, une signature. Choisissez un fond et un voile, ou laissez-vous guider par nos duos de niche.
           </Text>
-          {p ? (
-            <View style={styles.focus}>
-              <View style={[styles.focusArt, { backgroundColor: artBg(p, 0.8) }]}>
-                <PerfumeArt perfume={p} size={62} photoSize={74} />
-              </View>
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text style={styles.focusName} numberOfLines={2}>
-                  {p.name}
+        </View>
+
+        {/* Compositeur */}
+        <Curve color={colors.dark} bg={colors.card} height={40} flip />
+        <View style={styles.composer}>
+          <Text style={styles.darkKicker}>Composer un duo</Text>
+          <View style={styles.slots}>
+            <SlotView n={1} label="Fond" p={base} onPress={() => setPicking('a')} />
+            <Text style={styles.plus}>+</Text>
+            <SlotView n={2} label="Voile" p={top} onPress={() => setPicking('b')} />
+          </View>
+
+          {pair ? (
+            <FadeIn key={`${pair.base}-${pair.top}`}>
+              <View style={styles.scoreBlock}>
+                <Text style={styles.score}>
+                  {Math.round(pair.score * 100)}
+                  <Text style={styles.scoreUnit}> %</Text>
                 </Text>
-                <Text style={styles.focusBrand}>{p.brand}</Text>
+                <Text style={styles.darkKicker}>Harmonie</Text>
+                <View style={styles.hr} />
+                <Text style={styles.darkKicker}>Accord résultant</Text>
+                <Text style={styles.result}>{cap(pair.result)}</Text>
               </View>
-              <Tap onPress={() => setPicking(true)} style={styles.change} hitSlop={8} scaleTo={0.94}>
-                <Text style={styles.changeText}>Changer</Text>
+            </FadeIn>
+          ) : (
+            <Text style={styles.hint}>
+              {base || top
+                ? 'Choisissez le second parfum, ou piochez dans les accords proposés plus bas.'
+                : 'Touchez un flacon pour choisir un parfum.'}
+            </Text>
+          )}
+        </View>
+        <Curve color={colors.dark} bg={colors.card} height={28} />
+
+        {pair && base && top ? (
+          <FadeIn key={`d-${pair.base}-${pair.top}`}>
+            <Section title="La composition" sub="Pourquoi ce duo fonctionne">
+              <Bar label="Notes en commun" value={pair.parts.harmony} />
+              <Bar label="Contraste" value={pair.parts.contrast} />
+              <Bar label="Équilibre fond et voile" value={pair.parts.balance} />
+              <Bar label="Accord classique" value={pair.parts.accord} />
+              <Text style={styles.why}>{pair.why}</Text>
+            </Section>
+
+            <Section title="Le rituel" sub="Dans cet ordre">
+              <Step
+                n={1}
+                title={`Le fond · ${base.name}`}
+                text={`${sprays(pair.spray[0])} sur la peau : cou et poignets. Laissez sécher une minute.`}
+              />
+              <Step
+                n={2}
+                title={`Le voile · ${top.name}`}
+                text={`${sprays(pair.spray[1])} par-dessus, à vingt centimètres, pour l’envelopper sans le couvrir.`}
+              />
+            </Section>
+
+            {pair.shared.length > 0 || pair.brings.length > 0 ? (
+              <Section title="Les notes" sub="Ce qui les relie, ce que le voile apporte">
+                {pair.shared.length > 0 ? (
+                  <NoteLine label="Le lien" notes={pair.shared.map((n) => db.notes[n].name)} />
+                ) : null}
+                {pair.brings.length > 0 ? (
+                  <NoteLine label="Le voile apporte" notes={pair.brings.map((n) => db.notes[n].name)} />
+                ) : null}
+              </Section>
+            ) : null}
+
+            <View style={styles.links}>
+              <Tap onPress={() => router.push(`/parfum/${base.id}`)} style={styles.link} scaleTo={0.97}>
+                <Text style={styles.linkText}>Fiche du fond</Text>
+              </Tap>
+              <Tap onPress={() => router.push(`/parfum/${top.id}`)} style={styles.link} scaleTo={0.97}>
+                <Text style={styles.linkText}>Fiche du voile</Text>
               </Tap>
             </View>
-          ) : (
-            <PrimaryButton
-              label="Partir d’un parfum"
-              onPress={() => setPicking(true)}
-              style={{ marginTop: 18, alignSelf: 'stretch' }}
-            />
-          )}
-        </View>
-
-        <View style={styles.block}>
-          <SectionTitle sub={focus === null ? 'Les meilleurs duos' : 'Avec mes parfums'}>Ma collection</SectionTitle>
-          {fromMine.length > 0 ? (
-            fromMine.map((x, i) => (
-              <FadeIn key={`${x.base}-${x.top}`} delay={Math.min(i, 5) * 50}>
-                <PairCard pair={x} />
-              </FadeIn>
-            ))
-          ) : (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>
-                {focus === null
-                  ? 'Ajoutez au moins deux parfums à votre collection (ou en fétiches) pour découvrir les meilleures associations.'
-                  : 'Ajoutez des parfums à votre collection pour savoir lesquels se marient avec celui-ci.'}
-              </Text>
-              <PrimaryButton
-                label="Ajouter à ma collection"
-                onPress={() => router.push('/ajouter?mode=owned')}
-                style={{ marginTop: 14 }}
-              />
-            </View>
-          )}
-        </View>
-
-        {fromPopular.length > 0 ? (
-          <View style={styles.block}>
-            <SectionTitle sub="Parmi les plus connus">Idées d’associations</SectionTitle>
-            {fromPopular.map((x) => (
-              <PairCard key={`${x.base}-${x.top}`} pair={x} />
-            ))}
-          </View>
+          </FadeIn>
         ) : null}
 
+        {anchor !== null && fromNiche.length > 0 ? (
+          <DuoRail
+            title="Accords de niche"
+            sub={`Autour de ${db.perfumes[anchor].name}`}
+            pairs={fromNiche}
+            onPick={load}
+          />
+        ) : null}
+        {signature.length > 0 ? (
+          <DuoRail title="Duos signature" sub="Les grands noms de la niche" pairs={signature} onPick={load} />
+        ) : null}
+        {fromMine.length > 0 ? (
+          <DuoRail
+            title="Avec ma collection"
+            sub={anchor === null ? 'Mes meilleurs duos' : 'Mes parfums qui s’y marient'}
+            pairs={fromMine}
+            onPick={load}
+          />
+        ) : (
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>
+              Ajoutez vos parfums à votre collection pour découvrir les duos que vous pouvez composer chez vous.
+            </Text>
+            <Tap onPress={() => router.push('/ajouter?mode=owned')} style={styles.outline} scaleTo={0.97}>
+              <Text style={styles.outlineText}>Ajouter à ma collection</Text>
+            </Tap>
+          </View>
+        )}
+
         <Text style={styles.note}>
-          Suggestions calculées à partir des notes, des accords et de la richesse de chaque parfum. Testez toujours sur
-          la peau : une vaporisation de chaque suffit.
+          Associations calculées à partir des notes, des accords et de la richesse de chaque parfum. Testez toujours sur
+          la peau.
         </Text>
       </ScrollView>
       <PerfumePicker
-        visible={picking}
-        title="Parfum de départ"
-        onClose={() => setPicking(false)}
+        visible={picking !== null}
+        title={picking === 'b' ? 'Le voile' : 'Le fond'}
+        onClose={() => setPicking(null)}
         onPick={(id) => {
-          setPicking(false);
-          router.setParams({ id: String(id) });
+          if (picking === 'b') setB(id);
+          else {
+            // Le fond affiche peut venir de b (ordre calcule) : on remplace le parfum affiche a gauche
+            if (pair && pair.base === b) setB(a);
+            setA(id);
+          }
+          setPicking(null);
         }}
       />
     </View>
   );
 }
 
-function PairCard({ pair }: { pair: LayerPair }) {
-  const db = getDb();
-  const base = db.perfumes[pair.base];
-  const top = db.perfumes[pair.top];
-  const score = Math.round(pair.score * 100);
+function cap(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function sprays(n: number): string {
+  return n === 1 ? 'Une vaporisation' : `${n === 2 ? 'Deux' : n} vaporisations`;
+}
+
+function SlotView({ n, label, p, onPress }: { n: number; label: string; p: Perfume | null; onPress: () => void }) {
   return (
-    <View style={styles.card}>
-      <View style={styles.duo}>
-        <Tap
-          style={[styles.duoArt, { backgroundColor: artBg(base, 0.82) }]}
-          onPress={() => router.push(`/parfum/${base.id}`)}
-          scaleTo={0.95}
-        >
-          <PerfumeArt perfume={base} size={78} photoSize={94} />
-          <Text style={styles.step}>1</Text>
-        </Tap>
-        <Text style={styles.plus}>+</Text>
-        <Tap
-          style={[styles.duoArt, { backgroundColor: artBg(top, 0.82) }]}
-          onPress={() => router.push(`/parfum/${top.id}`)}
-          scaleTo={0.95}
-        >
-          <PerfumeArt perfume={top} size={78} photoSize={94} />
-          <Text style={styles.step}>2</Text>
-        </Tap>
-        <View style={styles.score}>
-          <Text style={styles.scoreValue}>{score}&#8239;%</Text>
-          <Text style={styles.scoreLabel}>harmonie</Text>
-        </View>
-      </View>
-      <Text style={styles.names}>
-        <Text style={styles.strong}>1. {base.name}</Text>
-        <Text style={styles.brandSmall}> ({base.brand})</Text>
-        {'\n'}
-        <Text style={styles.strong}>2. {top.name}</Text>
-        <Text style={styles.brandSmall}> ({top.brand})</Text>
+    <View style={styles.slotWrap}>
+      <Tap onPress={onPress} style={styles.slot} scaleTo={0.96}>
+        {p ? (
+          <FadeIn key={p.id}>
+            <PerfumeArt perfume={p} size={92} photoSize={118} />
+          </FadeIn>
+        ) : (
+          <Text style={styles.slotPlus}>+</Text>
+        )}
+        <Text style={styles.slotN}>{n}</Text>
+      </Tap>
+      <Text style={styles.slotLabel}>{label}</Text>
+      <Text style={styles.slotName} numberOfLines={2}>
+        {p ? p.name : 'Choisir'}
       </Text>
-      <Text style={styles.result}>Résultat : un accord {pair.result}</Text>
-      <Text style={styles.why}>{pair.why}</Text>
-      {pair.shared.length > 0 || pair.brings.length > 0 ? (
-        <View style={styles.tags}>
-          {pair.shared.length > 0 ? (
-            <Text style={styles.tag}>
-              <Text style={styles.tagLabel}>Le lien · </Text>
-              {pair.shared.map((n) => db.notes[n].name).join(', ')}
-            </Text>
-          ) : null}
-          {pair.brings.length > 0 ? (
-            <Text style={styles.tag}>
-              <Text style={styles.tagLabel}>Le 2 apporte · </Text>
-              {pair.brings.map((n) => db.notes[n].name).join(', ')}
-            </Text>
-          ) : null}
-        </View>
+      {p ? (
+        <Text style={styles.slotBrand} numberOfLines={1}>
+          {p.brand}
+        </Text>
       ) : null}
     </View>
   );
 }
 
+function Section({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {sub ? <Text style={styles.sectionSub}>{sub}</Text> : null}
+      <View style={{ marginTop: 18 }}>{children}</View>
+    </View>
+  );
+}
+
+function Bar({ label, value }: { label: string; value: number }) {
+  const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
+  return (
+    <View style={styles.bar}>
+      <View style={styles.barHead}>
+        <Text style={styles.barLabel}>{label}</Text>
+        <Text style={styles.barValue}>{pct} %</Text>
+      </View>
+      <View style={styles.track}>
+        <View style={[styles.fill, { width: `${pct}%` }]} />
+      </View>
+    </View>
+  );
+}
+
+function Step({ n, title, text }: { n: number; title: string; text: string }) {
+  return (
+    <View style={styles.step}>
+      <View style={styles.stepN}>
+        <Text style={styles.stepNText}>{n}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.stepTitle}>{title}</Text>
+        <Text style={styles.stepText}>{text}</Text>
+      </View>
+    </View>
+  );
+}
+
+function NoteLine({ label, notes }: { label: string; notes: string[] }) {
+  return (
+    <View style={{ marginBottom: 14 }}>
+      <Text style={styles.noteLabel}>{label}</Text>
+      <View style={styles.noteRow}>
+        {notes.map((n) => (
+          <View key={n} style={styles.noteChip}>
+            <Text style={styles.noteChipText}>{n}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function DuoRail({
+  title,
+  sub,
+  pairs,
+  onPick,
+}: {
+  title: string;
+  sub: string;
+  pairs: LayerPair[];
+  onPick: (x: LayerPair) => void;
+}) {
+  return (
+    <View style={styles.rail}>
+      <Text style={[styles.sectionTitle, { paddingHorizontal: gutter }]}>{title}</Text>
+      <Text style={[styles.sectionSub, { paddingHorizontal: gutter }]}>{sub}</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: gutter, gap: 12, paddingTop: 16 }}
+      >
+        {pairs.map((x, i) => (
+          <FadeIn key={`${x.base}-${x.top}`} delay={Math.min(i, 5) * 40}>
+            <DuoCard pair={x} onPress={() => onPick(x)} />
+          </FadeIn>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+function DuoCard({ pair, onPress }: { pair: LayerPair; onPress: () => void }) {
+  const db = getDb();
+  const base = db.perfumes[pair.base];
+  const top = db.perfumes[pair.top];
+  return (
+    <Tap onPress={onPress} style={styles.duo} scaleTo={0.97}>
+      <View style={styles.duoArt}>
+        <PerfumeArt perfume={base} size={62} photoSize={80} />
+        <Text style={styles.duoPlus}>+</Text>
+        <PerfumeArt perfume={top} size={62} photoSize={80} />
+      </View>
+      <Text style={styles.duoScore}>{Math.round(pair.score * 100)} %</Text>
+      <Text style={styles.duoKicker}>Harmonie</Text>
+      <Text style={styles.duoName} numberOfLines={1}>
+        {base.name}
+      </Text>
+      <Text style={styles.duoBrand} numberOfLines={1}>
+        {base.brand}
+      </Text>
+      <Text style={[styles.duoName, { marginTop: 8 }]} numberOfLines={1}>
+        {top.name}
+      </Text>
+      <Text style={styles.duoBrand} numberOfLines={1}>
+        {top.brand}
+      </Text>
+    </Tap>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  hero: {
-    backgroundColor: colors.accentSoft,
-    borderRadius: radius.card,
-    marginHorizontal: gutter,
-    marginTop: 4,
-    padding: 20,
-    alignItems: 'center',
+  screen: { flex: 1, backgroundColor: colors.card },
+  intro: { paddingHorizontal: 34, paddingTop: 6, paddingBottom: 18, alignItems: 'center' },
+  kicker: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11.5,
+    letterSpacing: 2.6,
+    textTransform: 'uppercase',
+    color: colors.ink,
   },
-  heroText: {
-    fontFamily: fonts.sans,
-    fontSize: 14.5,
-    lineHeight: 22,
+  introText: {
+    fontFamily: fonts.sansLight,
+    fontSize: 15,
+    lineHeight: 23,
     color: colors.inkSoft,
     textAlign: 'center',
     marginTop: 10,
   },
-  focus: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'stretch',
-    marginTop: 18,
-    backgroundColor: colors.card,
-    borderRadius: radius.tile,
-    padding: 10,
+  composer: { backgroundColor: colors.dark, paddingHorizontal: gutter, paddingBottom: 10, alignItems: 'center' },
+  darkKicker: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 2.6,
+    textTransform: 'uppercase',
+    color: colors.onDark,
+    textAlign: 'center',
   },
-  focusArt: {
-    width: 64,
-    height: 78,
-    borderRadius: 12,
+  slots: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', marginTop: 22 },
+  slotWrap: { width: 140, alignItems: 'center' },
+  slot: {
+    width: 124,
+    height: 158,
+    backgroundColor: colors.card,
+    borderTopLeftRadius: 62,
+    borderTopRightRadius: 62,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
+    paddingBottom: 12,
     overflow: 'hidden',
   },
-  focusName: {
-    fontFamily: fonts.display,
-    fontSize: 18,
-    lineHeight: 21,
-    color: colors.ink,
-  },
-  focusBrand: {
-    fontFamily: fonts.sans,
-    fontSize: 13,
+  slotPlus: { fontFamily: fonts.displayLight, fontSize: 40, color: colors.faint, marginBottom: 46 },
+  slotN: {
+    position: 'absolute',
+    top: 14,
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 1.5,
     color: colors.muted,
+  },
+  slotLabel: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 10.5,
+    letterSpacing: 2.4,
+    textTransform: 'uppercase',
+    color: colors.onDarkMuted,
+    marginTop: 12,
+  },
+  slotName: {
+    fontFamily: fonts.sansLight,
+    fontSize: 16,
+    lineHeight: 20,
+    color: colors.onDark,
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  slotBrand: {
+    fontFamily: fonts.sans,
+    fontSize: 10,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    color: colors.onDarkMuted,
     marginTop: 3,
   },
-  change: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginLeft: 8,
-  },
-  changeText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.ink },
-  block: { paddingTop: 30, paddingHorizontal: gutter },
-  emptyBox: {
-    backgroundColor: colors.card,
-    borderRadius: radius.card,
-    padding: 20,
-    ...softShadow,
-  },
-  emptyText: {
-    fontFamily: fonts.sans,
-    fontSize: 14.5,
-    lineHeight: 22,
-    color: colors.muted,
-    textAlign: 'center',
-  },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: radius.card,
-    padding: 14,
-    marginBottom: 12,
-    ...softShadow,
-  },
-  duo: { flexDirection: 'row', alignItems: 'center' },
-  duoArt: {
-    width: 82,
-    height: 100,
-    borderRadius: radius.tile,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  step: {
-    position: 'absolute',
-    top: 6,
-    left: 8,
-    fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    color: colors.inkSoft,
-  },
-  plus: {
-    fontFamily: fonts.displayLight,
-    fontSize: 25,
-    color: colors.champagne,
-    marginHorizontal: 8,
-  },
-  score: { flex: 1, alignItems: 'flex-end' },
-  scoreValue: {
-    fontFamily: fonts.displayLight,
-    fontSize: 28,
-    color: colors.ink,
-  },
-  scoreLabel: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted },
-  names: { marginTop: 12, lineHeight: 22 },
-  strong: { fontFamily: fonts.sansMedium, fontSize: 14.5, color: colors.ink },
-  brandSmall: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted },
+  plus: { fontFamily: fonts.displayLight, fontSize: 28, color: colors.onDarkMuted, marginTop: 62, marginHorizontal: 4 },
+  scoreBlock: { alignItems: 'center', marginTop: 26, paddingBottom: 6 },
+  score: { fontFamily: fonts.displayLight, fontSize: 64, lineHeight: 72, color: colors.onDark },
+  scoreUnit: { fontSize: 30 },
+  hr: { width: 40, height: StyleSheet.hairlineWidth, backgroundColor: colors.darkLine, marginVertical: 18 },
   result: {
-    fontFamily: fonts.display,
-    fontSize: 17,
-    color: colors.ink,
-    marginTop: 10,
+    fontFamily: fonts.displayLight,
+    fontSize: 30,
+    lineHeight: 36,
+    color: colors.onDark,
+    textAlign: 'center',
+    marginTop: 8,
+    paddingHorizontal: 12,
   },
-  why: {
-    fontFamily: fonts.sans,
+  hint: {
+    fontFamily: fonts.sansLight,
     fontSize: 14,
     lineHeight: 21,
-    color: colors.inkSoft,
-    marginTop: 4,
+    color: colors.onDarkMuted,
+    textAlign: 'center',
+    marginTop: 22,
+    paddingHorizontal: 24,
   },
-  tags: { marginTop: 10, gap: 4 },
-  tag: { fontFamily: fonts.sans, fontSize: 13, color: colors.ink },
-  tagLabel: {
+  section: {
+    paddingHorizontal: gutter + 4,
+    paddingTop: 30,
+    paddingBottom: 6,
+  },
+  sectionTitle: {
     fontFamily: fonts.sansMedium,
-    fontSize: 13,
-    color: colors.champagne,
+    fontSize: 12.5,
+    letterSpacing: 2.4,
+    textTransform: 'uppercase',
+    color: colors.ink,
+  },
+  sectionSub: {
+    fontFamily: fonts.sans,
+    fontSize: 11,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.muted,
+    marginTop: 5,
+  },
+  bar: { marginBottom: 16 },
+  barHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 7 },
+  barLabel: { fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
+  barValue: { fontFamily: fonts.sansLight, fontSize: 14, color: colors.ink },
+  track: { height: 2, backgroundColor: colors.surface },
+  fill: { height: 2, backgroundColor: colors.ink },
+  why: {
+    fontFamily: fonts.sansLight,
+    fontSize: 15,
+    lineHeight: 23,
+    color: colors.inkSoft,
+    marginTop: 6,
+  },
+  step: { flexDirection: 'row', gap: 16, marginBottom: 18 },
+  stepN: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepNText: { fontFamily: fonts.sans, fontSize: 13, color: colors.ink },
+  stepTitle: { fontFamily: fonts.sansMedium, fontSize: 14.5, color: colors.ink, marginTop: 4 },
+  stepText: { fontFamily: fonts.sansLight, fontSize: 14, lineHeight: 21, color: colors.inkSoft, marginTop: 3 },
+  noteLabel: {
+    fontFamily: fonts.sans,
+    fontSize: 10.5,
+    letterSpacing: 1.8,
+    textTransform: 'uppercase',
+    color: colors.muted,
+    marginBottom: 8,
+  },
+  noteRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  noteChip: { borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, paddingVertical: 7 },
+  noteChipText: { fontFamily: fonts.sans, fontSize: 13, color: colors.ink },
+  links: { flexDirection: 'row', gap: 10, paddingHorizontal: gutter + 4, paddingTop: 8 },
+  link: { flex: 1, borderWidth: 1, borderColor: colors.ink, paddingVertical: 13, alignItems: 'center' },
+  linkText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11.5,
+    letterSpacing: 1.8,
+    textTransform: 'uppercase',
+    color: colors.ink,
+  },
+  rail: { paddingTop: 34, backgroundColor: colors.card },
+  duo: {
+    width: 196,
+    backgroundColor: colors.bg,
+    paddingHorizontal: 14,
+    paddingTop: 16,
+    paddingBottom: 16,
+    alignItems: 'center',
+  },
+  duoArt: { flexDirection: 'row', alignItems: 'flex-end', height: 84 },
+  duoPlus: { fontFamily: fonts.displayLight, fontSize: 18, color: colors.muted, marginHorizontal: 2, marginBottom: 26 },
+  duoScore: { fontFamily: fonts.displayLight, fontSize: 30, color: colors.ink, marginTop: 12 },
+  duoKicker: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 9.5,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    color: colors.muted,
+    marginBottom: 10,
+  },
+  duoName: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.ink, textAlign: 'center' },
+  duoBrand: {
+    fontFamily: fonts.sans,
+    fontSize: 9.5,
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
+    color: colors.muted,
+    textAlign: 'center',
+    marginTop: 2,
+  },
+  empty: { paddingHorizontal: gutter + 4, paddingTop: 34, alignItems: 'center' },
+  emptyText: {
+    fontFamily: fonts.sansLight,
+    fontSize: 14.5,
+    lineHeight: 22,
+    color: colors.inkSoft,
+    textAlign: 'center',
+  },
+  outline: {
+    borderWidth: 1,
+    borderColor: colors.ink,
+    paddingVertical: 13,
+    paddingHorizontal: 22,
+    marginTop: 14,
+  },
+  outlineText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11.5,
+    letterSpacing: 1.8,
+    textTransform: 'uppercase',
+    color: colors.ink,
   },
   note: {
     fontFamily: fonts.sans,
-    fontSize: 12,
+    fontSize: 11.5,
     lineHeight: 18,
     color: colors.muted,
     textAlign: 'center',
-    paddingHorizontal: 28,
-    marginTop: 20,
+    paddingHorizontal: 34,
+    marginTop: 30,
   },
 });

@@ -315,9 +315,9 @@ function Intro({ onStart }: { onStart: () => void }) {
   const db = getDb();
   const insets = useSafeAreaInsets();
   const samples = [
-    { brand: 'Maison Ambre', name: 'Nuit', color: '#C88A3F' },
-    { brand: 'Atelier Rose', name: 'Pétale', color: '#E6A3B4' },
-    { brand: 'Jardin Vert', name: 'Figuier', color: '#6FA35A' },
+    { brand: 'Maison Ambre', name: 'Nuit', color: '#949494' },
+    { brand: 'Atelier Rose', name: 'Pétale', color: '#B9B9B9' },
+    { brand: 'Jardin Vert', name: 'Figuier', color: '#8B8B8B' },
   ];
   return (
     <View style={[styles.intro, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 24 }]}>
@@ -335,7 +335,7 @@ function Intro({ onStart }: { onStart: () => void }) {
       <Text style={styles.brandTitle}>Sillage</Text>
       <Text style={styles.tagline}>Votre profil olfactif, parfum après parfum.</Text>
       <Text style={styles.stats}>
-        {db.perfumes.length.toLocaleString('fr-FR')} parfums · {db.brands.length.toLocaleString('fr-FR')} maisons
+        {db.stats.perfumes.toLocaleString('fr-FR')} parfums · {db.stats.brands.toLocaleString('fr-FR')} maisons
       </Text>
       <View style={{ flex: 1 }} />
       <PrimaryButton label="Commencer" onPress={onStart} style={{ alignSelf: 'stretch', marginHorizontal: 24 }} />

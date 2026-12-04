@@ -12,7 +12,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import type { Gender, NoteInfo, Perfume } from '../lib/db';
 import { colors, fonts, gutter, lightness, radius, softShadow } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
@@ -225,6 +225,7 @@ export function PerfumeMeta({ p, style }: { p: Perfume; style?: StyleProp<ViewSt
 }
 
 /** Pourcentage d'affinite avec un petit anneau. */
+/** Affinite : pourcentage fin et trait de mesure, facon maison de luxe. */
 export function AffinityPill({
   value,
   onDark,
@@ -234,33 +235,15 @@ export function AffinityPill({
   onDark?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const r = 6.5;
-  const c = 2 * Math.PI * r;
-  const v = Math.max(0, Math.min(100, value)) / 100;
+  const v = Math.max(0, Math.min(100, Math.round(value)));
+  const ink = onDark ? colors.white : colors.ink;
   return (
-    <View style={[styles.affinity, onDark && { backgroundColor: 'rgba(255,255,255,0.14)' }, style]}>
-      <Svg width={17} height={17}>
-        <Circle
-          cx={8.5}
-          cy={8.5}
-          r={r}
-          stroke={onDark ? 'rgba(255,255,255,0.3)' : '#E6D6BF'}
-          strokeWidth={2.2}
-          fill="none"
-        />
-        <Circle
-          cx={8.5}
-          cy={8.5}
-          r={r}
-          stroke={onDark ? colors.white : colors.champagne}
-          strokeWidth={2.2}
-          fill="none"
-          strokeDasharray={`${c * v} ${c}`}
-          strokeLinecap="round"
-          transform="rotate(-90 8.5 8.5)"
-        />
-      </Svg>
-      <Text style={[styles.affinityText, onDark && { color: colors.white }]}>{Math.round(value)} %</Text>
+    <View style={[styles.affinity, style]} accessibilityLabel={`${v} % d'affinité`}>
+      <Text style={[styles.affinityText, { color: ink }]}>{v} %</Text>
+      <View style={[styles.affinityTrack, onDark && { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
+        <View style={[styles.affinityFill, { width: `${v}%`, backgroundColor: ink }]} />
+      </View>
+      <Text style={[styles.affinityLabel, onDark && { color: colors.onDarkMuted }]}>Affinité</Text>
     </View>
   );
 }
@@ -489,7 +472,7 @@ export function NoteBubble({
             style={{
               fontFamily: fonts.sansMedium,
               fontSize: size * 0.3,
-              color: lightBg ? 'rgba(28,25,21,0.5)' : '#FFFFFF',
+              color: lightBg ? 'rgba(25,25,25,0.5)' : '#FFFFFF',
             }}
           >
             {note.name.slice(0, 1).toUpperCase()}
@@ -606,7 +589,7 @@ export const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   headerCompact: {
-    backgroundColor: colors.bg,
+    backgroundColor: 'transparent',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
@@ -623,23 +606,27 @@ export const styles = StyleSheet.create({
   caps: {
     fontFamily: fonts.sansMedium,
     fontSize: 11,
-    letterSpacing: 1.4,
+    letterSpacing: 2,
     color: colors.ink,
     textTransform: 'uppercase',
   },
   section: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 14 },
+  // Titres de section en petites capitales espacees, a la maniere des maisons de parfum
   sectionTitle: {
-    fontFamily: fonts.display,
-    fontSize: 21,
-    lineHeight: 26,
+    fontFamily: fonts.sansMedium,
+    fontSize: 12.5,
+    lineHeight: 17,
     color: colors.ink,
-    letterSpacing: -0.1,
+    letterSpacing: 2.4,
+    textTransform: 'uppercase',
   },
   sectionSub: {
     fontFamily: fonts.sans,
-    fontSize: 13.5,
+    fontSize: 11,
+    letterSpacing: 1.2,
     color: colors.muted,
-    marginTop: 2,
+    marginTop: 4,
+    textTransform: 'uppercase',
   },
   sectionAction: {
     flexDirection: 'row',
@@ -680,18 +667,22 @@ export const styles = StyleSheet.create({
   affinity: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 8,
     alignSelf: 'flex-start',
-    backgroundColor: colors.accentSoft,
-    borderRadius: radius.pill,
-    paddingLeft: 5,
-    paddingRight: 10,
-    paddingVertical: 4,
   },
   affinityText: {
     fontFamily: fonts.sansMedium,
     fontSize: 12.5,
-    color: '#8A6A3F',
+    color: colors.ink,
+  },
+  affinityTrack: { width: 42, height: 1.5, backgroundColor: colors.line },
+  affinityFill: { height: 1.5 },
+  affinityLabel: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 9.5,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    color: colors.muted,
   },
   primary: {
     flexDirection: 'row',
@@ -711,8 +702,9 @@ export const styles = StyleSheet.create({
   primaryText: {
     color: colors.white,
     fontFamily: fonts.sansMedium,
-    letterSpacing: 0.3,
-    fontSize: 15.5,
+    letterSpacing: 1.8,
+    fontSize: 13,
+    textTransform: 'uppercase',
   },
   pill: {
     backgroundColor: colors.card,

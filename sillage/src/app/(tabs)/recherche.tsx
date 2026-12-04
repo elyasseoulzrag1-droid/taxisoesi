@@ -44,10 +44,16 @@ export default function Recherche() {
   const { width } = useWindowDimensions();
   const result = useMemo(() => search(db, deferred, 80), [db, deferred]);
 
+  // Les maisons de niche les plus suivies par les membres de Fragrantica
   const houses = useMemo(
-    () => db.brands.filter((b) => b.notable).sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+    () =>
+      db.brands
+        .filter((b) => b.tier === 0 && b.count > 0)
+        .sort((a, b) => b.votes - a.votes)
+        .slice(0, 36),
     [db],
   );
+  const nicheCount = useMemo(() => db.brands.filter((b) => b.tier === 0 && b.count > 0).length, [db]);
   const cell = Math.floor((width - gutter * 2) / 3);
 
   return (
@@ -86,9 +92,9 @@ export default function Recherche() {
             ))}
           </View>
           <SectionTitle
-            sub={`${db.perfumes.length.toLocaleString('fr-FR')} parfums · ${db.brands.length.toLocaleString('fr-FR')} maisons`}
+            sub={`Les plus suivies · ${nicheCount.toLocaleString('fr-FR')} maisons de niche référencées`}
           >
-            Grandes maisons
+            Maisons de niche
           </SectionTitle>
           <View style={styles.grid}>
             {houses.map((b) => (

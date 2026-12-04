@@ -5,14 +5,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FilterSheet } from '../../components/FilterSheet';
 import { PerfumeArt } from '../../components/PerfumeArt';
 import { Icon, type IconName } from '../../components/Icon';
+import { useSommelierUi } from '../../components/SommelierBubble';
 import { SwipeDeck, type SwipeDeckHandle, type SwipeDir } from '../../components/SwipeDeck';
 import { Tap } from '../../components/motion';
-import { AffinityPill, EmptyState, PerfumeMeta, PrimaryButton, RoundIcon, Segmented } from '../../components/ui';
-import { getDb, type Perfume } from '../../lib/db';
+import { EmptyState, PrimaryButton, RoundIcon, Segmented } from '../../components/ui';
+import { getDb, type Perfume, traitsOf } from '../../lib/db';
 import { activeFilterCount, matchesFilters } from '../../lib/filters';
 import { computeReco, currentInput } from '../../lib/hooks';
-import { isNiche } from '../../lib/niche';
-import { affinityPct, buildDeck } from '../../lib/reco';
+import { tierBadge } from '../../lib/niche';
+import { affinityPct, buildDeck, type PersonalWhy, whyForMe, whyText } from '../../lib/reco';
 import { type Status, useStore } from '../../lib/store';
 import { colors, fonts, gutter, radius, shadow, softShadow } from '../../lib/theme';
 import { haptic } from '../../lib/util';
@@ -20,6 +21,8 @@ import { haptic } from '../../lib/util';
 interface Card {
   id: number;
   pct: number;
+  /** Pourquoi ce parfum est fait pour moi */
+  why: PersonalWhy | null;
 }
 
 const DIR_STATUS: Record<SwipeDir, Status> = {
@@ -54,6 +57,7 @@ function makeCards(exclude: Set<number>, count = 12): Card[] {
   return buildDeck(db, scores, profile, exclude, count, { niche: f.niche, filter }).map((id) => ({
     id,
     pct: affinityPct(scores[id]),
+    why: whyForMe(db, profile, id),
   }));
 }
 
@@ -128,12 +132,16 @@ export default function Discover() {
     if (!key) return;
     const id = db.byKey.get(key);
     if (id === undefined) return;
-    const { scores } = computeReco(currentInput());
+    const { scores, profile } = computeReco(currentInput());
     haptic();
-    setCards((prev) => [{ id, pct: affinityPct(scores[id]) }, ...prev.filter((c) => c.id !== id)]);
+    setCards((prev) => [
+      { id, pct: affinityPct(scores[id]), why: whyForMe(db, profile, id) },
+      ...prev.filter((c) => c.id !== id),
+    ]);
   };
 
   const canUndo = useStore((s) => s.lastAction !== null);
+  const openSommelier = useSommelierUi((s) => s.show);
 
   const firstName = useStore((s) => s.firstName);
 
@@ -144,6 +152,7 @@ export default function Discover() {
           <Text style={styles.kicker}>{firstName ? `Pour ${firstName}` : 'Votre sélection du moment'}</Text>
           <Text style={styles.title}>Découvrir</Text>
         </View>
+        <RoundIcon icon="chat" onPress={openSommelier} label="Demander au sommelier" />
         <RoundIcon icon="refresh" onPress={rebuild} label="Nouveau paquet" />
         <Tap
           onPress={() => setFiltersOpen(true)}
@@ -181,7 +190,7 @@ export default function Discover() {
             allowUp
             labels={{ left: 'Bof', right: "J'aime", up: 'À tester' }}
             onSwipe={onSwipe}
-            renderCard={(c, isTop) => <DiscoverCard p={db.perfumes[c.id]} pct={c.pct} height={deckH} isTop={isTop} />}
+            renderCard={(c, isTop) => <DiscoverCard p={db.perfumes[c.id]} pct={c.pct} why={c.why} height={deckH} isTop={isTop} />}
           />
         ) : deckH > 0 ? (
           nFilters > 0 ? (
@@ -272,28 +281,56 @@ function RoundButton({
   );
 }
 
-const INFO_H = 178;
+const INFO_H = 236;
+
+/** Trois crans : discret, modere, marque (ou tenue courte, moyenne, longue). */
+function level(x: number): number {
+  return x < 0.4 ? 1 : x < 0.62 ? 2 : 3;
+}
+
+function Dots({ value }: { value: number }) {
+  return (
+    <View style={styles.dots}>
+      {[1, 2, 3].map((k) => (
+        <View key={k} style={[styles.levelDot, k <= value && styles.levelDotOn]} />
+      ))}
+    </View>
+  );
+}
 
 const DiscoverCard = memo(function DiscoverCard({
   p,
   pct: affinity,
+  why,
   height,
   isTop,
 }: {
   p: Perfume;
   pct: number;
+  why: PersonalWhy | null;
   height: number;
   isTop: boolean;
 }) {
   const db = getDb();
   const artH = height - INFO_H;
-  const notes = p.notes.slice(0, 8).map((n) => db.notes[n]);
-  const niche = isNiche(db, p);
+  const liked = new Set(why?.liked ?? []);
+  // Les notes aimees d'abord, en noir ; puis les autres
+  const notes = [...(why?.liked ?? []), ...p.notes.filter((n) => !liked.has(n))].slice(0, 7).map((n) => db.notes[n]);
+  const t = traitsOf(db, p);
+  const accords = (p.frag?.accords ?? []).slice(0, 3).map((a) => db.accords[a].name);
+  const badge = tierBadge(p);
+  const reason = whyText(db, why);
   return (
     <View style={[styles.card, isTop ? shadow : softShadow]}>
       <View style={[styles.art, { height: artH }]}>
-        <PerfumeArt perfume={p} size={Math.min(artH * 0.8, 250)} photoSize={Math.min(artH - 34, 360)} ground />
-        <AffinityPill value={affinity} style={styles.affinity} />
+        <PerfumeArt perfume={p} size={Math.min(artH * 0.8, 240)} photoSize={Math.min(artH - 30, 340)} ground />
+        <View style={styles.affinity}>
+          <Text style={styles.affinityKicker}>Affinité</Text>
+          <Text style={styles.affinityValue}>
+            {affinity}
+            <Text style={styles.affinityUnit}>%</Text>
+          </Text>
+        </View>
         <Tap
           style={styles.more}
           hitSlop={10}
@@ -302,7 +339,7 @@ const DiscoverCard = memo(function DiscoverCard({
           scaleTo={0.9}
         >
           <Text style={styles.moreText}>Fiche</Text>
-          <Icon name="chevron" size={13} strokeWidth={1.8} />
+          <Icon name="chevron" size={12} strokeWidth={1.6} />
         </Tap>
       </View>
       <View style={styles.info}>
@@ -310,22 +347,54 @@ const DiscoverCard = memo(function DiscoverCard({
           <Text style={styles.brand} numberOfLines={1}>
             {p.brand}
           </Text>
-          {niche ? (
+          {badge ? (
             <View style={styles.nicheTag}>
-              <Icon name="sparkle" size={11} color={colors.champagne} strokeWidth={1.8} />
-              <Text style={styles.nicheText}>Niche</Text>
+              <Text style={styles.nicheText}>{badge}</Text>
             </View>
           ) : null}
         </View>
-        <Text style={styles.name} numberOfLines={2}>
+        <Text style={styles.name} numberOfLines={1}>
           {p.name}
         </Text>
-        <PerfumeMeta p={p} style={{ marginTop: 6 }} />
+        {reason ? (
+          <View style={styles.reason}>
+            <Icon name={why?.ref ? 'heart' : 'sparkle'} size={13} color={colors.ink} strokeWidth={1.6} />
+            <Text style={styles.reasonText} numberOfLines={1}>
+              {reason}
+            </Text>
+          </View>
+        ) : null}
+        <Text style={styles.character} numberOfLines={1}>
+          {[accords.join(' · ') || p.family, p.year ? String(p.year) : null].filter(Boolean).join('   |   ')}
+        </Text>
+        <View style={styles.metrics}>
+          <View style={styles.metric}>
+            <Text style={styles.metricLabel}>Sillage</Text>
+            <Dots value={level(t.sillage)} />
+          </View>
+          <View style={styles.metric}>
+            <Text style={styles.metricLabel}>Tenue</Text>
+            <Dots value={level(t.longevity)} />
+          </View>
+          {p.frag && p.frag.votes >= 20 ? (
+            <View style={styles.metric}>
+              <Text style={styles.metricLabel}>Avis</Text>
+              <Text style={styles.metricValue}>{p.frag.rating.toFixed(1).replace('.', ',')} / 5</Text>
+            </View>
+          ) : null}
+          {p.frag?.perfumers.length ? (
+            <View style={[styles.metric, { flex: 1.4 }]}>
+              <Text style={styles.metricLabel}>Nez</Text>
+              <Text style={styles.metricValue} numberOfLines={1}>
+                {p.frag.perfumers[0]}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         <View style={styles.notes}>
           {notes.map((n) => (
-            <View key={n.id} style={styles.note}>
-              <View style={[styles.dot, { backgroundColor: n.color }]} />
-              <Text style={styles.noteText}>{n.name}</Text>
+            <View key={n.id} style={[styles.note, liked.has(n.id) && styles.noteLiked]}>
+              <Text style={[styles.noteText, liked.has(n.id) && styles.noteTextLiked]}>{n.name}</Text>
             </View>
           ))}
         </View>
@@ -376,26 +445,39 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     backgroundColor: colors.card,
-    borderRadius: 28,
+    borderRadius: radius.card,
     overflow: 'hidden',
   },
-  art: { alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 14 },
+  art: { alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 12 },
+  // Affinite facon etiquette de maison : petit titre en capitales, grand chiffre fin
   affinity: {
     position: 'absolute',
-    top: 14,
-    left: 14,
+    top: 16,
+    left: 18,
   },
+  affinityKicker: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 9.5,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    color: colors.ink,
+  },
+  affinityValue: { fontFamily: fonts.displayLight, fontSize: 40, lineHeight: 46, color: colors.ink },
+  affinityUnit: { fontSize: 20 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nicheTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: colors.accentSoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: 7,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.ink,
+    paddingHorizontal: 6,
     paddingVertical: 2,
   },
-  nicheText: { fontFamily: fonts.sansMedium, fontSize: 10.5, color: colors.champagne, letterSpacing: 0.4 },
+  nicheText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 9,
+    color: colors.ink,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+  },
   filterBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -421,40 +503,67 @@ const styles = StyleSheet.create({
   filterCountText: { fontFamily: fonts.sansMedium, fontSize: 11, color: colors.white },
   more: {
     position: 'absolute',
-    top: 14,
-    right: 14,
+    top: 18,
+    right: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    paddingLeft: 12,
-    paddingRight: 8,
-    paddingVertical: 6,
+    paddingVertical: 4,
     gap: 2,
   },
-  moreText: { fontFamily: fonts.sansMedium, fontSize: 12.5, color: colors.ink },
+  moreText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 10.5,
+    letterSpacing: 1.8,
+    textTransform: 'uppercase',
+    color: colors.ink,
+  },
   info: {
     height: INFO_H,
     paddingHorizontal: 20,
     paddingTop: 16,
     overflow: 'hidden',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
   },
   brand: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
-    letterSpacing: 1.3,
-    color: colors.champagne,
+    fontSize: 11,
+    letterSpacing: 2,
+    color: colors.ink,
     textTransform: 'uppercase',
-    flexShrink: 0,
+    flexShrink: 1,
   },
   name: {
-    fontFamily: fonts.display,
-    fontSize: 24,
-    lineHeight: 29,
+    fontFamily: fonts.displayLight,
+    fontSize: 27,
+    lineHeight: 33,
     color: colors.ink,
-    marginTop: 3,
+    marginTop: 2,
     flexShrink: 0,
   },
+  reason: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 6 },
+  reasonText: { flex: 1, fontFamily: fonts.sans, fontSize: 13.5, color: colors.ink },
+  character: { fontFamily: fonts.sansLight, fontSize: 13, color: colors.inkSoft, marginTop: 6 },
+  metrics: {
+    flexDirection: 'row',
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+  },
+  metric: { flex: 1 },
+  metricLabel: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 9,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    color: colors.muted,
+    marginBottom: 5,
+  },
+  metricValue: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.ink },
+  dots: { flexDirection: 'row', gap: 4, paddingTop: 3 },
+  levelDot: { width: 7, height: 7, borderRadius: 4, borderWidth: 1, borderColor: colors.ink },
+  levelDotOn: { backgroundColor: colors.ink },
   // Une seule rangee visible : les notes en trop sont masquees
   notes: {
     flexDirection: 'row',
@@ -466,20 +575,12 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   note: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 6,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(28,25,21,0.18)',
+    borderColor: colors.faint,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
   },
-  noteText: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.inkSoft },
+  noteLiked: { backgroundColor: colors.ink, borderColor: colors.ink },
+  noteText: { fontFamily: fonts.sans, fontSize: 12, color: colors.inkSoft },
+  noteTextLiked: { color: colors.white },
 });

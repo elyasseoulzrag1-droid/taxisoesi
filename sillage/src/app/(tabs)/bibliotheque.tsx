@@ -380,7 +380,7 @@ const styles = StyleSheet.create({
   },
   sortActive: { backgroundColor: colors.accentSoft },
   sortText: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.muted },
-  sortTextActive: { color: '#7D5F37', fontFamily: fonts.sansMedium },
+  sortTextActive: { color: '#636363', fontFamily: fonts.sansMedium },
   tip: {
     fontFamily: fonts.sans,
     fontSize: 12.5,
@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 76,
     borderRadius: 12,
-    backgroundColor: '#F5F1EB',
+    backgroundColor: '#F2F2F2',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

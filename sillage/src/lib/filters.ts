@@ -58,6 +58,7 @@ export function activeFilterCount(f: DeckFilters): number {
 /** Le parfum passe-t-il les filtres ? Une liste vide laisse tout passer. */
 export function matchesFilters(db: Db, f: DeckFilters, p: Perfume): boolean {
   if (f.niche === 'only' && !isNiche(db, p)) return false;
+  if (f.niche === 'boost' && p.tier > 1) return false;
   if (f.genders.length && !f.genders.includes(p.gender)) return false;
   if (f.families.length && !f.families.includes(p.famIdx)) return false;
   if (f.tiers.length && !f.tiers.includes(tierCode(db, p))) return false;

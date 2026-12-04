@@ -379,7 +379,7 @@ function Fact({ label, value, onPress }: { label: string; value: string; onPress
   return (
     <Pressable style={styles.fact} onPress={onPress} disabled={!onPress}>
       <Text style={styles.factLabel}>{label}</Text>
-      <Text style={[styles.factValue, onPress && { color: '#8A6A3F' }]} numberOfLines={1}>
+      <Text style={[styles.factValue, onPress && { color: '#6F6F6F' }]} numberOfLines={1}>
         {value}
       </Text>
     </Pressable>

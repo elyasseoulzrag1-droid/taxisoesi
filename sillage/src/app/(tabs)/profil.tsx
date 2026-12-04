@@ -14,7 +14,8 @@ import { getDb } from '../../lib/db';
 import { useReco } from '../../lib/hooks';
 import { photosAreCut } from '../../lib/photos';
 import { favoriteHouses, levelOf, personaOf, rhythmOf, signatureNotes, signatureOf } from '../../lib/persona';
-import { affinityPct, isWearable, ranked, suggestedNotes } from '../../lib/reco';
+import { isCurated } from '../../lib/niche';
+import { affinityPct, ranked, suggestedNotes } from '../../lib/reco';
 import { useStore } from '../../lib/store';
 import { initials } from '../../lib/text';
 import { colors, fonts, gutter, radius, softShadow, tint } from '../../lib/theme';
@@ -66,7 +67,7 @@ export default function Profil() {
     () => signatureOf(db, chosenSignature, statuses, owned),
     [db, chosenSignature, statuses, owned],
   );
-  const next = useMemo(() => ranked(db, scores, profile, 1, isWearable)[0], [db, scores, profile]);
+  const next = useMemo(() => ranked(db, scores, profile, 1, isCurated)[0], [db, scores, profile]);
   const counts = useMemo(() => {
     const c = { aime: 0, fetiche: 0, tester: 0, bof: 0 };
     for (const e of Object.values(statuses)) c[e.s]++;
@@ -143,7 +144,7 @@ export default function Profil() {
         style={[styles.hero, { paddingTop: insets.top + 14 }]}
       >
         <View style={styles.heroTop}>
-          <LinearGradient colors={[colors.ink, '#4A3B2C']} style={styles.avatar}>
+          <LinearGradient colors={[colors.ink, '#3E3E3E']} style={styles.avatar}>
             {firstName ? (
               <Text style={styles.avatarText}>{initials(firstName)}</Text>
             ) : (
@@ -274,7 +275,7 @@ export default function Profil() {
         </SectionTitle>
         {signature ? (
           <Tap onPress={() => router.push(`/parfum/${signature.id}`)} scaleTo={0.98}>
-            <LinearGradient colors={[colors.dark, '#3A2F25']} style={styles.signature}>
+            <LinearGradient colors={[colors.dark, '#313131']} style={styles.signature}>
               <View style={[styles.signatureArt, photosAreCut() && styles.signatureArtBare]}>
                 <PerfumeArt perfume={signature} size={120} photoSize={150} />
               </View>
@@ -458,10 +459,11 @@ export default function Profil() {
       </View>
 
       <Text style={styles.credits}>
-        Base : {db.perfumes.length.toLocaleString('fr-FR')} parfums. Sources : jeu de données ouvert « doevent/perfume »
-        (Hugging Face, licence MIT) et « Fragrantica.com Fragrance Dataset » (Kaggle, licence CC BY-NC-SA 4.0) pour les
-        pyramides, accords, nez et avis. Sillage, tenue, saisons et prix sont estimés. Photos de flacons issues de «
-        doevent/perfume » ; les marques en restent propriétaires. Sans photo, le flacon est illustré.
+        Base : {db.stats.perfumes.toLocaleString('fr-FR')} parfums. Sources : jeux de données ouverts « doevent/perfume »
+        (Hugging Face, licence MIT), « Fragrantica.com Fragrance Dataset » (Kaggle, licence CC BY-NC-SA 4.0) et «
+        dataset_Fragrantica_perfumes » (GitHub aStyxxx, sorties jusqu’en 2026) pour les pyramides, accords, nez, avis,
+        sillage et tenue votés par les membres. Prix estimés. Photos de flacons issues de « doevent/perfume » ; les marques
+        en restent propriétaires. Sans photo, le flacon est illustré.
       </Text>
     </ScrollView>
   );
@@ -704,7 +706,7 @@ const styles = StyleSheet.create({
     width: 116,
     height: 150,
     borderRadius: radius.tile,
-    backgroundColor: '#F5F1EB',
+    backgroundColor: '#F2F2F2',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

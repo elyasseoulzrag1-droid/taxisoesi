@@ -3,10 +3,12 @@
 
 - `doevent/perfume` (Hugging Face, licence MIT, ~26 000 parfums) : base de depart ;
 - "Fragrantica.com Fragrance Dataset" (Kaggle, CC BY-NC-SA 4.0, ~24 000 parfums), facultatif :
-  pyramides tete/coeur/fond, accords principaux, parfumeurs, notes des membres, lien Fragrantica.
+  pyramides tete/coeur/fond, accords principaux, parfumeurs, notes des membres, lien Fragrantica ;
+- "dataset_Fragrantica_perfumes" (GitHub aStyxxx, ~33 000 parfums de 50 avis ou plus, jusqu'a 2026),
+  facultatif : sorties recentes, poids des accords et des notes, tenue, sillage, rapport qualite/prix.
 
 Usage :
-    python3 scripts/build_db.py chemin/vers/perfumes.jsonl [chemin/vers/fra_cleaned.csv]
+    python3 scripts/build_db.py perfumes.jsonl [fra_cleaned.csv [perfumes_actual.csv]]
 
 Sorties :
     src/data/perfumes.json      (marques, notes traduites, accords, parfums)
@@ -22,6 +24,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
+from brand_tiers import NICHE, PRIVE, TIER_NAMES, brand_tier, is_prive, is_side
 from frag_data import ACCORDS, BRAND_ALIASES, BRAND_NAMES, BRAND_RENAMES, FRAG_ALIASES, NEW_NOTES, ORIGIN_WORDS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -784,7 +787,209 @@ def merge_fragrantica(csv_path, perfumes, descs, brands, brand_index, origins, o
     return urls, perfumers
 
 
-def main(src: str, frag_csv=None):
+def weighted(field: str):
+    """"Vanilla:98|Cacao:19" -> [("vanilla", 98), ("cacao", 19)]"""
+    out = []
+    for part in field.split("|"):
+        name, _, w = part.rpartition(":")
+        if not name:
+            continue
+        try:
+            out.append((name.strip(), float(w)))
+        except ValueError:
+            out.append((part.strip(), 0.0))
+    return out
+
+
+def merge_recent(csv_path, perfumes, descs, brands, brand_index, urls, perfumers, note_index):
+    """Troisieme source : met a jour les avis et ajoute les sorties recentes (Kryptonite, Santal de Paris...).
+
+    Les parfums deja presents gardent leur position (les photos sont rangees par position) ; les nouveaux
+    sont ajoutes a la fin. Chaque fiche Fragrantica gagne : tenue, sillage, rapport qualite/prix,
+    popularite recente, poids des accords et notes dominantes.
+    """
+    rows = list(csv.DictReader(open(csv_path, encoding="utf-8")))
+    fam_keys = list(FAMILIES.keys())
+    sub_keys = list(SUBFAMILIES.keys())
+    perfumer_index = {n: i for i, n in enumerate(perfumers)}
+    by_id = {}
+    for i, path in enumerate(urls):
+        m = re.search(r"-(\d+)$", path or "")
+        if m:
+            by_id[int(m.group(1))] = i
+    bmap = {}
+    for i, b in enumerate(brands):
+        bmap.setdefault(brand_key(slug(b)), i)
+    by_name = {}
+    for i, p in enumerate(perfumes):
+        by_name.setdefault((p[0], name_key(p[1])), i)
+    stats = Counter()
+    unmapped = Counter()
+
+    def notes_of(field):
+        out = []
+        for raw, w in weighted(field):
+            c = frag_note(raw)
+            if c is None:
+                unmapped[raw.lower()] += 1
+                continue
+            idx = note_index[c]
+            if all(idx != n for n, _ in out):
+                out.append((idx, w))
+        out.sort(key=lambda x: -x[1])
+        return out
+
+    def num(x, scale=100):
+        try:
+            return round(float(x) * scale)
+        except ValueError:
+            return 0
+
+    for r in rows:
+        fid = int(r["id"])
+        top, mid, base = notes_of(r["notes_top"]), notes_of(r["notes_middle"]), notes_of(r["notes_base"])
+        flat = notes_of(r["notes_flat"]) if not (top or mid or base) else []
+        seen_n = set(n for n, _ in top)
+        mid = [x for x in mid if x[0] not in seen_n]
+        seen_n |= set(n for n, _ in mid)
+        base = [x for x in base if x[0] not in seen_n]
+        if flat:
+            mid = flat  # sans pyramide : toutes les notes au coeur
+        weighted_notes = top + mid + base
+        if not weighted_notes:
+            stats["sans notes"] += 1
+            continue
+        accs, acc_w = [], []
+        for a, w in weighted(r["accords"]):
+            a = a.lower()
+            if a in ACCORDS and ACCORD_KEYS.index(a) not in accs and len(accs) < 6:
+                accs.append(ACCORD_KEYS.index(a))
+                acc_w.append(round(w))
+        nez = []
+        for n in r["perfumers"].split("|"):
+            n = n.strip()
+            if n and n.lower() != "unknown":
+                if n not in perfumer_index:
+                    perfumer_index[n] = len(perfumers)
+                    perfumers.append(n)
+                nez.append(perfumer_index[n])
+        # Notes dominantes : celles que les membres sentent le plus, quel que soit l'etage.
+        dom = [n for n, w in sorted(weighted_notes, key=lambda x: -x[1]) if w >= 35][:5]
+        frag = [
+            [n for n, _ in top], [n for n, _ in mid], [n for n, _ in base], accs, nez,
+            num(r["rating_avg"]), int(r["vote_count"] or 0),
+            num(r["longevity_avg"]), num(r["sillage_avg"]), num(r["price_value_avg"]),
+            int(float(r["recent_magnitude"] or 0)), acc_w, dom,
+        ]
+        all_notes = [n for n, _ in weighted_notes]
+        year = int(float(r["year"])) if r["year"].strip() else 0
+        path = r["url"].split("/perfume/", 1)[-1].removesuffix(".html")
+
+        target = by_id.get(fid)
+        bslug = slug(r["brand"])
+        bk = brand_key(BRAND_ALIASES.get(bslug, bslug))
+        bi = bmap.get(bk)
+        if target is None and bi is not None:
+            cand = by_name.get((bi, name_key(r["name"])))
+            if cand is not None and (len(perfumes[cand]) <= 10 or not urls[cand]):
+                target = cand
+        if target is not None:
+            p = perfumes[target]
+            if len(p) > 10:
+                old = p[10]
+                frag[4] = frag[4] or old[4]
+                p[10] = frag
+            else:
+                p.append(frag)
+            p[6] = all_notes if len(all_notes) >= 3 else all_notes + [n for n in p[6] if n not in all_notes]
+            if not p[2] and year:
+                p[2] = year
+            if accs:
+                fk, sk = accord_family(accs[:5])
+                if p[4] < 0 and fk:
+                    p[4] = fam_keys.index(fk)
+                if p[5] < 0 and sk:
+                    p[5] = sub_keys.index(sk)
+            urls[target] = path
+            stats["mis a jour"] += 1
+            continue
+
+        if bi is None:
+            bi = len(brands)
+            brands.append(r["brand"].strip())
+            brand_index[brands[-1]] = bi
+            bmap[bk] = bi
+            stats["nouvelles maisons"] += 1
+        name = r["name"].strip()
+        fk, sk = accord_family(accs[:5]) if accs else (None, None)
+        gender = {"female": 0, "male": 1}.get(r["gender"].strip(), 2)
+        perfumes.append([
+            bi, name, year, gender,
+            fam_keys.index(fk) if fk else -1, sub_keys.index(sk) if sk else -1,
+            all_notes, concentration(name), -1, accord_texture(accs[:5]) if accs else 0, frag,
+        ])
+        descs.append("")
+        urls.append(path)
+        by_name[(bi, name_key(name))] = len(perfumes) - 1
+        by_id[fid] = len(perfumes) - 1
+        stats["ajoutes"] += 1
+
+    print(f"Fragrantica recent : {dict(stats)}  nez : {len(perfumers)}")
+    print(f"notes non reconnues : {sum(unmapped.values())} occurrences, {len(unmapped)} distinctes")
+    print(unmapped.most_common(30))
+
+
+def classify(perfumes, brands):
+    """Rang de chaque maison et liste des parfums a ne jamais suggerer."""
+    pv_sum, pv_n, votes, on_frag = Counter(), Counter(), Counter(), set()
+    for p in perfumes:
+        if len(p) > 10:
+            on_frag.add(p[0])
+            votes[p[0]] += p[10][6]
+            if len(p[10]) > 9 and p[10][9]:
+                pv_sum[p[0]] += p[10][9] / 100
+                pv_n[p[0]] += 1
+    tiers = []
+    for i, b in enumerate(brands):
+        pv = pv_sum[i] / pv_n[i] if pv_n[i] else 0
+        tiers.append(brand_tier(BRAND_RENAMES.get(b, b), i in on_frag, pv, votes[i]))
+    prive, hide = [], []
+    for i, p in enumerate(perfumes):
+        f = p[10] if len(p) > 10 else None
+        if is_side(p[1]):
+            hide.append(i)
+        elif f and is_prive(tiers[p[0]], p[1], (f[9] / 100) if len(f) > 9 else 0, f[6]):
+            prive.append(i)
+    # Doublons d'une meme fiche (meme maison et meme nom, meme annee ou fiche sans donnees Fragrantica) :
+    # on garde la plus documentee, les autres disparaissent de l'app.
+    def dkey(x):
+        x = unicodedata.normalize("NFD", x.lower())
+        return "".join(c for c in x if unicodedata.category(c) != "Mn").strip()
+
+    groups = defaultdict(list)
+    for i, p in enumerate(perfumes):
+        groups[(dkey(BRAND_RENAMES.get(brands[p[0]], brands[p[0]])), dkey(p[1]))].append(i)
+    dupes = []
+    for ids in groups.values():
+        if len(ids) < 2:
+            continue
+        best = max(ids, key=lambda i: (len(perfumes[i]) > 10, perfumes[i][10][6] if len(perfumes[i]) > 10 else 0))
+        for i in ids:
+            if i == best:
+                continue
+            a, b = perfumes[i], perfumes[best]
+            if len(a) <= 10 or not a[2] or not b[2] or a[2] == b[2]:
+                dupes.append(i)
+    dupes.sort()
+    print(f"doublons ecartes : {len(dupes)}")
+    counts = Counter(TIER_NAMES[t] for t in tiers)
+    reco = sum(1 for p in perfumes if len(p) > 10 and tiers[p[0]] in (NICHE, PRIVE))
+    print(f"maisons : {dict(counts)}  collections privees : {len(prive)}  ecartes : {len(hide)}")
+    print(f"parfums de niche (ou prives) sur Fragrantica : {reco + len(prive)}")
+    return tiers, prive, hide, dupes
+
+
+def main(src: str, frag_csv=None, recent_csv=None):
     rows = [json.loads(l) for l in open(src, encoding="utf-8") if l.strip()]
 
     note_keys = list(NOTES.keys())
@@ -856,10 +1061,25 @@ def main(src: str, frag_csv=None):
         urls, perfumers = merge_fragrantica(csv_path=frag_csv, perfumes=perfumes, descs=descs, brands=brands,
                                             brand_index=brand_index, origins=origins, origin_index=origin_index,
                                             note_index=note_index)
+        if recent_csv:
+            merge_recent(recent_csv, perfumes, descs, brands, brand_index, urls, perfumers, note_index)
         note_usage = Counter()
         for p in perfumes:
             for n in p[6]:
                 note_usage[n] += 1
+
+    # Maisons renommees vers un nom deja present (« Frederic Malle Editions de Parfums ») : une seule maison
+    first = {}
+    for i, b in enumerate(brands):
+        first.setdefault(BRAND_RENAMES.get(b, b), i)
+    remap = {i: first[BRAND_RENAMES.get(b, b)] for i, b in enumerate(brands) if first[BRAND_RENAMES.get(b, b)] != i}
+    for p in perfumes:
+        if p[0] in remap:
+            p[0] = remap[p[0]]
+    if remap:
+        print("maisons fusionnees :", {brands[i]: brands[j] for i, j in remap.items()})
+
+    tiers, prive, hide, dupes = classify(perfumes, brands)
 
     notes_out = []
     for k in note_keys:
@@ -869,7 +1089,9 @@ def main(src: str, frag_csv=None):
 
     data = {
         "v": 2,
-        "source": "doevent/perfume (Hugging Face, MIT)" + (" + Fragrantica.com Fragrance Dataset (Kaggle, CC BY-NC-SA 4.0)" if frag_csv else ""),
+        "source": "doevent/perfume (Hugging Face, MIT)"
+        + (" + Fragrantica.com Fragrance Dataset (Kaggle, CC BY-NC-SA 4.0)" if frag_csv else "")
+        + (" + dataset_Fragrantica_perfumes (GitHub aStyxxx)" if recent_csv else ""),
         "accords": [{"n": ACCORDS[k][0], "c": ACCORDS[k][1], "w": ACCORDS[k][2]} for k in ACCORD_KEYS],
         "perfumers": perfumers,
         "axes": ["Agrumes", "Animales", "Boisées", "Épicées", "Florales", "Fruitées", "Sucrées", "Vertes"],
@@ -881,6 +1103,10 @@ def main(src: str, frag_csv=None):
         "origins": origins,
         "brands": [BRAND_RENAMES.get(b, b) for b in brands],
         "notable": sorted(brand_index[b] for b in brands if b.lower() in NOTABLE),
+        "tiers": tiers,
+        "prive": prive,
+        "hide": hide,
+        "dupes": dupes,
         "p": perfumes,
     }
 
@@ -909,6 +1135,6 @@ def main(src: str, frag_csv=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (2, 3):
+    if len(sys.argv) not in (2, 3, 4):
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)
+    main(*sys.argv[1:])

@@ -1,5 +1,6 @@
 import { AXES, type Db, findNote, N_AXES, type Perfume, traitsOf } from './db';
-import { isNiche } from './niche';
+import { isKnown, isNiche, isWearable } from './niche';
+import { hasPhoto } from './photos';
 import { SCENTS } from './scents';
 import type { Prefs, Status, StatusEntry } from './store';
 
@@ -159,8 +160,11 @@ export function scoreAll(db: Db, profile: Profile): Float32Array {
     if (avoided) score *= Math.pow(0.55, avoided);
     if (sex === 'F' && p.gender === 'M') score *= 0.72;
     if (sex === 'M' && p.gender === 'F') score *= 0.72;
-    if (unique && p.notable && MAINSTREAM.has(p.brand)) score *= 0.85;
-    if (unique && !p.notable) score *= 1.02;
+    // Les parfums reconnus par les membres de Fragrantica (et photographies) passent devant les inconnus
+    const votes = p.frag?.votes ?? 0;
+    score *= 0.8 + 0.16 * Math.min(1, Math.log10(1 + votes) / 3.6) + (hasPhoto(i) ? 0.04 : 0);
+    if (unique && p.tier >= 2) score *= 0.85;
+    if (unique && p.tier === 0) score *= 1.02;
     if (p.notable) score *= 1.03;
     if (needTraits) {
       const t = traitsOf(db, p);
@@ -173,24 +177,13 @@ export function scoreAll(db: Db, profile: Profile): Float32Array {
   return out;
 }
 
-const MAINSTREAM = new Set([
-  'Dior', 'Chanel', 'Yves Saint Laurent', 'Lancôme', 'Giorgio Armani', 'Hugo Boss', 'Calvin Klein', 'Versace',
-  'Dolce & Gabbana', 'Carolina Herrera', 'Rabanne', 'Jean Paul Gaultier', 'Mugler', 'Givenchy', 'Gucci', 'Burberry',
-  'Prada', 'Valentino', 'Azzaro', 'Lacoste', 'Davidoff', 'Montblanc', 'Narciso Rodriguez', 'Viktor & Rolf',
-]);
-
 /** Affinite affichee en pourcentage. */
 export function affinityPct(raw: number): number {
   const x = Math.max(0, Math.min(1, raw));
   return Math.round(20 + 79 * Math.pow(x, 1.6));
 }
 
-/** Ecarte brumes, soins et bougies des suggestions mises en avant. */
-const NOT_PERFUME =
-  /hair|body|lotion|d[eé]odorant|shower|gel|savon|soap|candle|bougie|cr[eè]me|cream|after ?shave|balm|baume/i;
-export function isWearable(p: Perfume): boolean {
-  return p.conc !== 'BRUME' && !NOT_PERFUME.test(p.name);
-}
+export { isWearable };
 
 export function ranked(db: Db, scores: Float32Array, profile: Profile, limit = 300, filter?: (p: Perfume) => boolean): number[] {
   const idx: number[] = [];
@@ -204,7 +197,7 @@ export function ranked(db: Db, scores: Float32Array, profile: Profile, limit = 3
 }
 
 export interface DeckOptions {
-  /** boost : la niche est mise en avant ; only : rien qu'elle ; all : aucun traitement particulier. */
+  /** boost : niche et collections privees ; only : niche seule ; all : toutes les maisons connues. */
   niche: 'boost' | 'only' | 'all';
   /** Filtre supplementaire (filtres choisis dans « Decouvrir »). */
   filter?: (p: Perfume) => boolean;
@@ -212,7 +205,8 @@ export interface DeckOptions {
 
 /**
  * Paquet de cartes a swiper : surtout les meilleures affinites, un peu de decouverte.
- * En mode « boost », deux cartes sur trois viennent des meilleures maisons de niche.
+ * En mode « boost » (par defaut) seules la niche et les collections privees sont proposees,
+ * et deux cartes sur trois viennent de maisons de niche independantes.
  */
 export function buildDeck(
   db: Db,
@@ -223,7 +217,9 @@ export function buildDeck(
   opts: DeckOptions = { niche: 'boost' },
 ): number[] {
   const accept = (p: Perfume) =>
-    isWearable(p) && (opts.niche !== 'only' || isNiche(db, p)) && (!opts.filter || opts.filter(p));
+    isKnown(p) &&
+    (opts.niche === 'all' || p.tier === 0 || (opts.niche === 'boost' && p.tier === 1)) &&
+    (!opts.filter || opts.filter(p));
   const order = ranked(db, scores, profile, 6000, accept).filter((i) => !exclude.has(i));
   const top = order.slice(0, 450);
   const wild = order.slice(450, 4000);
@@ -285,6 +281,8 @@ export function similar(db: Db, id: number, count = 10): number[] {
     if (i === id) continue;
     const q = db.perfumes[i];
     if (q.brandId === p.brandId && q.name.split(' ')[0].toLowerCase() === firstWord) continue;
+    // « Dans le meme esprit » : la selection niche passe devant, jamais de produits derives
+    if (q.hidden || q.tier === 5 || !q.frag) continue;
     let inter = 0;
     for (const nid of q.notes) inter += mask[nid];
     if (inter === 0) continue;
@@ -297,7 +295,12 @@ export function similar(db: Db, id: number, count = 10): number[] {
       qn += v * v;
     }
     const cos = d / (pn * Math.sqrt(qn) || 1);
-    const s = 0.5 * cos + 0.5 * jac + (q.famIdx === p.famIdx ? 0.04 : 0) + (q.notable ? 0.07 : 0);
+    const s =
+      0.5 * cos +
+      0.5 * jac +
+      (q.famIdx === p.famIdx ? 0.04 : 0) +
+      (q.tier <= 1 ? 0.08 : q.tier >= 3 ? -0.08 : 0) +
+      Math.min(0.04, Math.log10(1 + q.frag.votes) / 80);
     scored.push({ i, s });
   }
   scored.sort((a, b) => b.s - a.s);
@@ -315,14 +318,14 @@ export function similar(db: Db, id: number, count = 10): number[] {
 }
 
 const FACETS: { label: string; color: string }[] = [
-  { label: 'hespéridée', color: '#D9B21E' },
-  { label: 'animale', color: '#7A5A48' },
-  { label: 'boisée', color: '#9A7A3A' },
-  { label: 'épicée', color: '#B5452E' },
-  { label: 'florale', color: '#C77A8C' },
-  { label: 'fruitée', color: '#EE7F1E' },
-  { label: 'gourmande', color: '#E0A060' },
-  { label: 'verte', color: '#6FA35A' },
+  { label: 'hespéridée', color: '#ADADAD' },
+  { label: 'animale', color: '#626262' },
+  { label: 'boisée', color: '#7C7C7C' },
+  { label: 'épicée', color: '#646464' },
+  { label: 'florale', color: '#939393' },
+  { label: 'fruitée', color: '#959595' },
+  { label: 'gourmande', color: '#ACACAC' },
+  { label: 'verte', color: '#8B8B8B' },
 ];
 
 /** Facettes aimees, pour l'analyse du profil. */
@@ -335,11 +338,11 @@ export function facetsOf(db: Db, profile: Profile): { label: string; color: stri
     if (s > 0) catScore[db.notes[nid].cat] = (catScore[db.notes[nid].cat] ?? 0) + s;
   });
   const extra: { label: string; color: string; s: number }[] = [
-    { label: 'crémeuse', color: '#D2A08A', s: (catScore.gourmand ?? 0) * 0.6 + (catScore.fleur_blanche ?? 0) * 0.3 },
-    { label: 'poudrée', color: '#A799CD', s: catScore.poudre ?? 0 },
-    { label: 'musquée', color: '#9C8F86', s: catScore.musc ?? 0 },
-    { label: 'aquatique', color: '#6F9FD8', s: catScore.marin ?? 0 },
-    { label: 'ambrée', color: '#C88A3F', s: catScore.ambre ?? 0 },
+    { label: 'crémeuse', color: '#ACACAC', s: (catScore.gourmand ?? 0) * 0.6 + (catScore.fleur_blanche ?? 0) * 0.3 },
+    { label: 'poudrée', color: '#A3A3A3', s: catScore.poudre ?? 0 },
+    { label: 'musquée', color: '#929292', s: catScore.musc ?? 0 },
+    { label: 'aquatique', color: '#979797', s: catScore.marin ?? 0 },
+    { label: 'ambrée', color: '#949494', s: catScore.ambre ?? 0 },
   ];
   extra.sort((a, b) => b.s - a.s);
   for (const e of extra) {
@@ -397,4 +400,70 @@ export function topAxisName(vec: number[]): string {
   let best = 0;
   for (let a = 1; a < vec.length; a++) if (vec[a] > vec[best]) best = a;
   return AXES[best];
+}
+
+/** Ce qui rend un parfum personnel : le parfum aime dont il est le plus proche et les notes aimees qu'il contient. */
+export interface PersonalWhy {
+  /** Parfum de reference (fetiche, aime ou de la collection) le plus proche */
+  ref: { id: number; label: string } | null;
+  /** Notes aimees presentes, de la plus aimee a la moins aimee */
+  liked: number[];
+  /** Facette du profil la mieux servie (« boisée ») */
+  facet: string | null;
+}
+
+/** La raison en une phrase (« Proche de Gypsy Water, de votre collection »). */
+export function whyText(db: Db, why: PersonalWhy | null): string | null {
+  if (why?.ref) return `Proche de ${db.perfumes[why.ref.id].name}, ${why.ref.label}`;
+  if (why && why.liked.length) return `Vos notes : ${why.liked.map((n) => db.notes[n].name).join(', ')}`;
+  if (why?.facet) return `Votre facette ${why.facet}`;
+  return null;
+}
+
+export function whyForMe(db: Db, profile: Profile, id: number): PersonalWhy {
+  const p = db.perfumes[id];
+  const o = id * N_AXES;
+  let best: { id: number; s: number } | null = null;
+  for (const r of profile.refs) {
+    if (r.id === id) continue;
+    const q = db.perfumes[r.id];
+    let d = 0;
+    let pn = 0;
+    let qn = 0;
+    for (let a = 0; a < N_AXES; a++) {
+      const x = db.vecs[o + a];
+      const y = db.vecs[r.id * N_AXES + a];
+      d += x * y;
+      pn += x * x;
+      qn += y * y;
+    }
+    const cos = pn > 0 && qn > 0 ? d / Math.sqrt(pn * qn) : 0;
+    const mask = new Set(q.notes);
+    let inter = 0;
+    for (const n of p.notes) if (mask.has(n)) inter++;
+    const jac = inter / (p.notes.length + q.notes.length - inter || 1);
+    const s = (0.6 * Math.max(0, (cos - 0.6) / 0.4) + 0.4 * Math.min(1, jac * 2.2)) * (0.8 + 0.2 * r.w);
+    if (!best || s > best.s) best = { id: r.id, s };
+  }
+  let ref: PersonalWhy['ref'] = null;
+  if (best && best.s > 0.5) {
+    const st = profile.input.statuses[db.perfumes[best.id].key]?.s;
+    const label = st === 'fetiche' ? 'votre fétiche' : st === 'aime' ? 'que vous aimez' : 'de votre collection';
+    ref = { id: best.id, label };
+  }
+  const liked = p.notes
+    .filter((n) => profile.noteScore[n] > 0.5)
+    .sort((a, b) => profile.noteScore[b] - profile.noteScore[a])
+    .slice(0, 3);
+  // Facette commune la plus forte entre le profil et le parfum
+  let fa = -1;
+  let fv = 0;
+  for (let a = 0; a < N_AXES; a++) {
+    const v = profile.vec[a] * db.vecs[o + a];
+    if (v > fv) {
+      fv = v;
+      fa = a;
+    }
+  }
+  return { ref, liked, facet: fa >= 0 && fv > 0.35 ? FACETS[fa].label : null };
 }

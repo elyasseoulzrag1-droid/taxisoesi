@@ -1,10 +1,13 @@
+import { useLocalSearchParams, router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { FadeIn, Tap } from '../components/motion';
+import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/Icon';
-import { Header, PerfumeRow, PrimaryButton } from '../components/ui';
+import { FadeIn, Tap } from '../components/motion';
+import { PerfumeArt } from '../components/PerfumeArt';
+import { Header } from '../components/ui';
 import { getDb } from '../lib/db';
 import { useReco } from '../lib/hooks';
+import { tierBadge } from '../lib/niche';
 import {
   answer,
   EXAMPLES,
@@ -13,21 +16,38 @@ import {
   type SommelierQuery,
   type SommelierResult,
 } from '../lib/sommelier';
-import { colors, fonts, gutter, radius, softShadow } from '../lib/theme';
+import { colors, fonts, gutter, radius } from '../lib/theme';
+
+/** Une note demandee, bien presente dans le parfum */
+const NOTE_HIT = /en vedette|en tête|au cœur|en fond/;
+
+type Item = { kind: 'result'; r: SommelierResult; rank: number } | { kind: 'divider'; label: string };
 
 export default function SommelierScreen() {
   const db = getDb();
   const { scores } = useReco();
-  const [text, setText] = useState('');
-  const [asked, setAsked] = useState<string | null>(null);
+  const params = useLocalSearchParams<{ q?: string }>();
+  const initial = typeof params.q === 'string' ? params.q : '';
+  const [text, setText] = useState(initial);
+  const [asked, setAsked] = useState<string | null>(initial.trim() ? initial : null);
 
-  const res = useMemo<{
-    q: SommelierQuery;
-    list: SommelierResult[];
-  } | null>(() => {
+  const res = useMemo<{ q: SommelierQuery; items: Item[]; count: number; widened: boolean } | null>(() => {
     if (!asked) return null;
     const q = parseRequest(db, asked);
-    return { q, list: isEmptyQuery(q) ? [] : answer(db, q, scores, 30) };
+    const a = isEmptyQuery(q) ? null : answer(db, q, scores, 30);
+    const items: Item[] = [];
+    let partialShown = false;
+    (a?.results ?? []).forEach((r, i) => {
+      if (r.partial && !partialShown) {
+        partialShown = true;
+        items.push({
+          kind: 'divider',
+          label: i === 0 ? 'Au plus près de votre demande' : 'Presque : il manque une des notes demandées',
+        });
+      }
+      items.push({ kind: 'result', r, rank: i + 1 });
+    });
+    return { q, items, count: a?.results.length ?? 0, widened: a?.widened ?? false };
   }, [db, asked, scores]);
 
   const ask = (t: string) => {
@@ -37,99 +57,110 @@ export default function SommelierScreen() {
     setAsked(v);
   };
 
+  const header = (
+    <View>
+      <View style={styles.intro}>
+        <Text style={styles.kicker}>Le sommelier</Text>
+        <Text style={styles.title}>Décrivez une envie,{'\n'}je trouve le flacon.</Text>
+        <Text style={styles.lead}>
+          Une note, une matière, une saison, un parfum à retrouver. Je cherche d’abord dans la parfumerie de niche, et
+          chaque note citée doit vraiment s’y sentir.
+        </Text>
+      </View>
+
+      <View style={styles.field}>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder="Un oud framboise, sans vanille…"
+          placeholderTextColor={colors.faint}
+          multiline
+          style={styles.input}
+          onSubmitEditing={() => ask(text)}
+          blurOnSubmit
+          returnKeyType="search"
+          accessibilityLabel="Votre demande au sommelier"
+        />
+        <Tap
+          onPress={() => ask(text)}
+          disabled={!text.trim()}
+          scaleTo={0.92}
+          style={[styles.send, !text.trim() && { opacity: 0.25 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Demander"
+        >
+          <Icon name="arrow" size={20} color={colors.white} strokeWidth={1.5} />
+        </Tap>
+      </View>
+
+      {!res ? (
+        <View style={styles.block}>
+          <Text style={styles.caps}>Inspirations</Text>
+          {EXAMPLES.map((e, i) => (
+            <FadeIn key={e} delay={i * 40}>
+              <Tap style={styles.example} onPress={() => ask(e)} scaleTo={0.985}>
+                <Text style={styles.exampleNum}>{String(i + 1).padStart(2, '0')}</Text>
+                <Text style={styles.exampleText}>{e}</Text>
+                <Icon name="arrow" size={16} color={colors.ink} strokeWidth={1.3} />
+              </Tap>
+            </FadeIn>
+          ))}
+          <Text style={styles.note}>
+            Le sommelier travaille sur votre téléphone, sans connexion. Il connaît plus de 290 notes, les familles, la
+            saison, le moment, le sillage, la tenue, le budget, les nouveautés et les demandes « comme tel parfum ». Vos
+            goûts affinent le classement.
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.block}>
+          {res.q.chips.length > 0 ? (
+            <>
+              <Text style={styles.caps}>J’ai compris</Text>
+              <View style={styles.chips}>
+                {res.q.chips.map((c) => (
+                  <View key={c} style={styles.chip}>
+                    <Text style={styles.chipText}>{c}</Text>
+                  </View>
+                ))}
+              </View>
+              <View style={styles.countRow}>
+                <Text style={styles.caps}>{res.count ? 'Mes propositions' : 'Aucun parfum ne correspond'}</Text>
+                {res.count ? <Text style={styles.count}>{res.count}</Text> : null}
+              </View>
+              {res.widened ? (
+                <Text style={styles.notice}>
+                  Peu de créations de niche réunissent tout cela : j’ai ouvert la recherche aux grandes maisons.
+                </Text>
+              ) : null}
+              {res.count === 0 ? (
+                <Text style={styles.note}>Essayez d’assouplir un critère (budget, genre, note à éviter).</Text>
+              ) : null}
+            </>
+          ) : (
+            <Text style={styles.note}>
+              Je n’ai reconnu aucun critère. Parlez-moi d’une note (oud, iris, framboise…), d’une famille (boisé,
+              floral, frais…), d’une saison, d’un moment ou d’un parfum que vous aimez (« comme Santal 33 »).
+            </Text>
+          )}
+        </View>
+      )}
+    </View>
+  );
+
   return (
     <View style={styles.screen}>
       <Header title="Sommelier" back />
       <FlatList
-        data={res?.list ?? []}
-        keyExtractor={(r) => String(r.id)}
+        data={res?.items ?? []}
+        keyExtractor={(it) => (it.kind === 'result' ? String(it.r.id) : `d-${it.label}`)}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 48 }}
         initialNumToRender={6}
-        ListHeaderComponent={
-          <View>
-            <View style={styles.hero}>
-              <View style={styles.bubble}>
-                <View style={styles.avatar}>
-                  <Icon name="chat" size={18} color={colors.white} strokeWidth={1.6} />
-                </View>
-                <Text style={styles.bubbleText}>
-                  Décrivez le parfum que vous cherchez, avec vos mots. Je m’occupe du reste.
-                </Text>
-              </View>
-              <TextInput
-                value={text}
-                onChangeText={setText}
-                placeholder="Ex. un parfum féminin, sensuel, gourmand, avec un sillage puissant"
-                placeholderTextColor={colors.faint}
-                multiline
-                style={styles.input}
-                onSubmitEditing={() => ask(text)}
-                blurOnSubmit
-                returnKeyType="search"
-              />
-              <PrimaryButton
-                label="Trouver mon parfum"
-                onPress={() => ask(text)}
-                disabled={!text.trim()}
-                style={{ marginTop: 12 }}
-              />
-            </View>
-
-            {!res ? (
-              <View style={styles.block}>
-                <Text style={styles.label}>Exemples</Text>
-                {EXAMPLES.map((e, i) => (
-                  <FadeIn key={e} delay={i * 40}>
-                    <Tap style={styles.example} onPress={() => ask(e)} scaleTo={0.98}>
-                      <Text style={styles.exampleText}>« {e} »</Text>
-                      <Icon name="chevron" size={15} color={colors.faint} strokeWidth={1.8} />
-                    </Tap>
-                  </FadeIn>
-                ))}
-                <Text style={styles.note}>
-                  Le sommelier fonctionne sur votre téléphone, sans connexion. Il reconnaît les familles (boisé, floral,
-                  gourmand…), plus de 290 notes, la saison, le moment, le sillage, la tenue, le budget, et les demandes
-                  « comme tel parfum ». Vos goûts affinent le classement.
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.block}>
-                {res.q.chips.length > 0 ? (
-                  <>
-                    <Text style={styles.label}>J’ai compris</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                      {res.q.chips.map((c) => (
-                        <View key={c} style={styles.chip}>
-                          <Text style={styles.chipText}>{c}</Text>
-                        </View>
-                      ))}
-                    </ScrollView>
-                    <Text style={[styles.label, { marginTop: 22 }]}>
-                      {res.list.length ? 'Mes propositions' : 'Aucun parfum ne correspond'}
-                    </Text>
-                    {res.list.length === 0 ? (
-                      <Text style={styles.note}>Essayez d’assouplir un critère (budget, genre, note à éviter).</Text>
-                    ) : null}
-                  </>
-                ) : (
-                  <Text style={styles.note}>
-                    Je n’ai reconnu aucun critère. Parlez-moi d’une famille (boisé, floral, frais…), d’une note
-                    (vanille, rose, cuir…), d’une saison, d’un moment ou d’un parfum que vous aimez (« comme Libre »).
-                  </Text>
-                )}
-              </View>
-            )}
-          </View>
-        }
+        ListHeaderComponent={header}
         renderItem={({ item, index }) => {
-          const p = db.perfumes[item.id];
-          const row = (
-            <View style={styles.result}>
-              <PerfumeRow p={p} note={item.why.length ? item.why.join(' · ') : undefined} />
-            </View>
-          );
+          if (item.kind === 'divider') return <Text style={styles.divider}>{item.label}</Text>;
+          const row = <ResultRow r={item.r} rank={item.rank} />;
           return index < 6 ? <FadeIn delay={index * 45}>{row}</FadeIn> : row;
         }}
       />
@@ -137,85 +168,235 @@ export default function SommelierScreen() {
   );
 }
 
+function ResultRow({ r, rank }: { r: SommelierResult; rank: number }) {
+  const p = getDb().perfumes[r.id];
+  const badge = tierBadge(p);
+  return (
+    <Tap onPress={() => router.push(`/parfum/${p.id}`)} scaleTo={0.985} style={styles.row}>
+      <Text style={styles.rank}>{String(rank).padStart(2, '0')}</Text>
+      <View style={styles.rowArt}>
+        <PerfumeArt perfume={p} size={74} photoSize={92} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <View style={styles.brandLine}>
+          <Text style={styles.brand} numberOfLines={1}>
+            {p.brand}
+          </Text>
+          {badge ? <Text style={styles.badge}>{badge}</Text> : null}
+        </View>
+        <Text style={styles.name} numberOfLines={2}>
+          {p.name}
+        </Text>
+        {r.why.length ? (
+          <View style={styles.whyWrap}>
+            {r.why.map((w) => (
+              <Text key={w} style={[styles.why, NOTE_HIT.test(w) && styles.whyHit]}>
+                {w}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    </Tap>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  hero: {
-    backgroundColor: colors.accentSoft,
-    borderRadius: radius.card,
-    marginHorizontal: gutter,
-    marginTop: 4,
-    padding: 16,
+  screen: { flex: 1, backgroundColor: colors.card },
+  intro: { paddingHorizontal: gutter, paddingTop: 10 },
+  kicker: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 2.6,
+    textTransform: 'uppercase',
+    color: colors.muted,
   },
-  bubble: {
-    flexDirection: 'row',
-    gap: 12,
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.champagne,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bubbleText: {
-    flex: 1,
-    fontFamily: fonts.display,
-    fontSize: 16.5,
-    lineHeight: 22,
+  title: {
+    fontFamily: fonts.displayLight,
+    fontSize: 31,
+    lineHeight: 37,
     color: colors.ink,
+    marginTop: 10,
+  },
+  lead: {
+    fontFamily: fonts.sans,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: colors.inkSoft,
+    marginTop: 10,
+  },
+  field: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    marginHorizontal: gutter,
+    marginTop: 22,
+    borderWidth: 1,
+    borderColor: colors.ink,
+    borderRadius: radius.button,
+    backgroundColor: colors.card,
   },
   input: {
-    backgroundColor: colors.card,
-    borderRadius: radius.tile,
+    flex: 1,
     color: colors.ink,
     fontFamily: fonts.sans,
     fontSize: 16,
     lineHeight: 22,
-    minHeight: 92,
-    padding: 14,
+    minHeight: 86,
+    paddingHorizontal: 14,
+    paddingTop: 13,
+    paddingBottom: 13,
     textAlignVertical: 'top',
     outlineStyle: 'none',
   } as object,
-  block: { paddingHorizontal: gutter, paddingTop: 22 },
-  label: {
+  send: {
+    width: 46,
+    height: 46,
+    margin: 6,
+    backgroundColor: colors.ink,
+    borderRadius: radius.button,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  block: { paddingHorizontal: gutter, paddingTop: 28 },
+  caps: {
     fontFamily: fonts.sansMedium,
-    fontSize: 14,
-    color: colors.inkSoft,
-    marginBottom: 10,
+    fontSize: 11.5,
+    letterSpacing: 2.4,
+    textTransform: 'uppercase',
+    color: colors.ink,
   },
   example: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: radius.tile,
-    padding: 14,
-    marginBottom: 8,
-    gap: 8,
-    ...softShadow,
+    gap: 14,
+    paddingVertical: 15,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
+  exampleNum: {
+    fontFamily: fonts.displayLight,
+    fontSize: 15,
+    color: colors.muted,
+    width: 22,
   },
   exampleText: {
     flex: 1,
-    fontFamily: fonts.sans,
-    fontSize: 14.5,
-    lineHeight: 20,
+    fontFamily: fonts.display,
+    fontSize: 16,
+    lineHeight: 21,
     color: colors.ink,
   },
   note: {
     fontFamily: fonts.sans,
-    fontSize: 13,
-    lineHeight: 20,
+    fontSize: 12.5,
+    lineHeight: 19,
     color: colors.muted,
-    marginTop: 12,
+    marginTop: 16,
   },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
   chip: {
-    backgroundColor: colors.ink,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.ink,
+    borderRadius: radius.button,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
-  chipText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.white },
-  result: { paddingHorizontal: gutter },
+  chipText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.ink,
+  },
+  countRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginTop: 28,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.ink,
+  },
+  count: { fontFamily: fonts.displayLight, fontSize: 22, color: colors.ink },
+  notice: {
+    fontFamily: fonts.sans,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: colors.inkSoft,
+    marginTop: 12,
+    paddingLeft: 10,
+    borderLeftWidth: 1,
+    borderLeftColor: colors.ink,
+  },
+  divider: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 10.5,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    color: colors.muted,
+    marginHorizontal: gutter,
+    marginTop: 22,
+    marginBottom: 2,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: gutter,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
+  rank: {
+    fontFamily: fonts.displayLight,
+    fontSize: 15,
+    color: colors.muted,
+    width: 22,
+    alignSelf: 'flex-start',
+    marginTop: 6,
+  },
+  rowArt: {
+    width: 74,
+    height: 92,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brand: {
+    flexShrink: 1,
+    fontFamily: fonts.sansMedium,
+    fontSize: 10.5,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    color: colors.inkSoft,
+  },
+  badge: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 8.5,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.ink,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.ink,
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+  },
+  name: {
+    fontFamily: fonts.displayLight,
+    fontSize: 19,
+    lineHeight: 23,
+    color: colors.ink,
+    marginTop: 3,
+  },
+  whyWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 8 },
+  why: {
+    fontFamily: fonts.sans,
+    fontSize: 11,
+    color: colors.inkSoft,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    overflow: 'hidden',
+  },
+  whyHit: { backgroundColor: colors.ink, color: colors.white },
 });

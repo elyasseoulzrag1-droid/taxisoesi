@@ -77,9 +77,27 @@ function getIndex(): Map<string, Tier> {
   return index;
 }
 
-/** Gamme de prix estimee du parfum (null si la maison est inconnue). */
+/**
+ * Gamme de prix estimee du parfum (null si inconnue). Maisons listees d'abord ; sinon deduite du rang
+ * de la maison (niche, grande maison, grand public...) et du rapport qualite/prix vote sur Fragrantica.
+ */
 export function tierOf(p: Perfume): Tier | null {
-  return getIndex().get(normalize(p.brand)) ?? null;
+  const known = getIndex().get(normalize(p.brand));
+  if (known) return known;
+  const pv = p.frag?.priceValue ?? 0;
+  switch (p.tier) {
+    case 3:
+    case 4:
+      return 1;
+    case 2:
+      return pv >= 3.4 ? 1 : 2;
+    case 1:
+      return 4;
+    case 0:
+      return pv >= 3.6 ? 2 : pv > 0 && pv <= 2.4 ? 4 : 3;
+    default:
+      return null;
+  }
 }
 
 /** Economie estimee en euros (prix indicatif de 100 ml) en choisissant b plutot que a. */

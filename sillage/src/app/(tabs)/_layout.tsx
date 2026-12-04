@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/Icon';
 import { Tap } from '../../components/motion';
+import { SommelierBubble, SommelierComposer } from '../../components/SommelierBubble';
 import { useStore } from '../../lib/store';
 import { colors, fonts } from '../../lib/theme';
 
@@ -82,20 +83,24 @@ export default function TabsLayout() {
   const onboarded = useStore((s) => s.onboarded);
   if (!onboarded) return <Redirect href="/onboarding" />;
   return (
-    <Tabs
-      tabBar={(props) => <TabBar {...props} />}
-      screenOptions={{
-        headerShown: false,
-        animation: 'fade',
-        sceneStyle: { backgroundColor: colors.bg },
-      }}
-    >
-      <Tabs.Screen name="bibliotheque" />
-      <Tabs.Screen name="recherche" />
-      <Tabs.Screen name="index" />
-      <Tabs.Screen name="selection" />
-      <Tabs.Screen name="profil" />
-    </Tabs>
+    <View style={{ flex: 1 }}>
+      <Tabs
+        tabBar={(props) => <TabBar {...props} />}
+        screenOptions={{
+          headerShown: false,
+          animation: 'fade',
+          sceneStyle: { backgroundColor: colors.bg },
+        }}
+      >
+        <Tabs.Screen name="bibliotheque" />
+        <Tabs.Screen name="recherche" />
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="selection" />
+        <Tabs.Screen name="profil" />
+      </Tabs>
+      <SommelierBubble />
+      <SommelierComposer />
+    </View>
   );
 }
 

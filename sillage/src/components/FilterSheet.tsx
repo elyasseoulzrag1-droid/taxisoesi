@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type Gender, getDb } from '../lib/db';
 import { countMatches, ERA_LABEL } from '../lib/filters';
 import { TIER_LABEL, TIER_RANGE, type Tier } from '../lib/prices';
-import { isWearable } from '../lib/reco';
+import { isKnown } from '../lib/niche';
 import { DEFAULT_DECK_FILTERS, type DeckFilters, type Era, type NicheMode } from '../lib/store';
 import { plural } from '../lib/text';
 import { colors, fonts, radius } from '../lib/theme';
@@ -23,15 +23,15 @@ import { NATIVE_DRIVER, Tap } from './motion';
 import { PrimaryButton, Segmented } from './ui';
 
 const NICHE_OPTIONS: { key: NicheMode; label: string }[] = [
-  { key: 'boost', label: 'En avant' },
-  { key: 'only', label: 'Uniquement' },
-  { key: 'all', label: 'Sans priorité' },
+  { key: 'boost', label: 'Sélection' },
+  { key: 'only', label: 'Niche seule' },
+  { key: 'all', label: 'Tout' },
 ];
 
 const NICHE_HELP: Record<NicheMode, string> = {
-  boost: 'Deux cartes sur trois viennent de maisons de niche.',
-  only: 'Seulement des maisons de niche.',
-  all: 'Niche et grandes maisons, classées par affinité.',
+  boost: 'La sélection Sillage : maisons de niche et collections privées des grandes maisons.',
+  only: 'Uniquement des maisons de niche indépendantes.',
+  all: 'Toutes les maisons, grandes marques comprises, classées par affinité.',
 };
 
 const GENDERS: { key: Gender; label: string; icon: IconName }[] = [
@@ -89,7 +89,7 @@ export function FilterSheet({
     }).start();
   }, [visible, progress]);
 
-  const total = useMemo(() => (mounted ? countMatches(db, draft, isWearable) : 0), [db, draft, mounted]);
+  const total = useMemo(() => (mounted ? countMatches(db, draft, isKnown) : 0), [db, draft, mounted]);
 
   const close = (then?: () => void) => {
     Animated.timing(progress, {
@@ -257,7 +257,7 @@ function Choice({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: 'rgba(28,25,21,0.38)' },
+  backdrop: { backgroundColor: 'rgba(25,25,25,0.38)' },
   sheet: {
     position: 'absolute',
     left: 0,

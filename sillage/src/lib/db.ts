@@ -15,8 +15,26 @@ type RawPerfume = [
   texture: number,
   frag?: RawFrag,
 ];
-/** Donnees Fragrantica : tete, coeur, fond, accords, parfumeurs, note x100, votes */
-type RawFrag = [top: number[], mid: number[], base: number[], accords: number[], perfumers: number[], rating: number, votes: number];
+/**
+ * Donnees Fragrantica : tete, coeur, fond, accords, parfumeurs, note x100, votes ; puis, pour les fiches
+ * recentes : tenue (1-5) x100, sillage (1-4) x100, rapport qualite/prix (1-5) x100, popularite recente,
+ * poids des accords (0-100) et notes dominantes.
+ */
+type RawFrag = [
+  top: number[],
+  mid: number[],
+  base: number[],
+  accords: number[],
+  perfumers: number[],
+  rating: number,
+  votes: number,
+  longevity?: number,
+  sillage?: number,
+  priceValue?: number,
+  pop?: number,
+  accordWeights?: number[],
+  dominant?: number[],
+];
 interface RawDb {
   v: number;
   source: string;
@@ -31,8 +49,20 @@ interface RawDb {
   origins: string[];
   brands: string[];
   notable: number[];
+  /** Rang de chaque maison (voir Tier) */
+  tiers?: number[];
+  /** Parfums des collections privees des grandes maisons */
+  prive?: number[];
+  /** Parfums a ne jamais suggerer (enfants, brumes, coffrets...) */
+  hide?: number[];
+  /** Doublons d'une meme fiche : invisibles partout */
+  dupes?: number[];
   p: RawPerfume[];
 }
+
+/** 0 niche, 1 collection privee, 2 grande maison, 3 grand public, 4 inspirations (dupes), 5 maison inconnue. */
+export type Tier = 0 | 1 | 2 | 3 | 4 | 5;
+export const TIER_LABELS = ['Niche', 'Collection privée', 'Grande maison', 'Grand public', 'Inspiration', 'Confidentiel'];
 
 export const AXES = ['Agrumes', 'Animales', 'Boisées', 'Épicées', 'Florales', 'Fruitées', 'Sucrées', 'Vertes'] as const;
 export type AxisName = (typeof AXES)[number];
@@ -70,6 +100,17 @@ export interface FragInfo {
   /** Note moyenne des membres, sur 5 */
   rating: number;
   votes: number;
+  /** Tenue et sillage votes par les membres (0..1), null si inconnus */
+  longevity: number | null;
+  sillage: number | null;
+  /** Rapport qualite/prix vote par les membres (1 a 5), 0 si inconnu */
+  priceValue: number;
+  /** Popularite recente (0 si inconnue) */
+  pop: number;
+  /** Intensite de chaque accord (0..100), dans l'ordre de `accords` */
+  accordWeights: number[] | null;
+  /** Notes que les membres sentent le plus, de la plus forte a la plus discrete */
+  dominant: number[];
 }
 
 export interface Brand {
@@ -78,6 +119,10 @@ export interface Brand {
   notable: boolean;
   count: number;
   search: string;
+  /** 0 niche, 2 grande maison, 3 grand public, 4 copies, 5 inconnue */
+  tier: Tier;
+  /** Avis Fragrantica cumules sur tous ses parfums : la notoriete de la maison */
+  votes: number;
 }
 
 export interface Perfume {
@@ -101,6 +146,11 @@ export interface Perfume {
   color: string;
   search: string;
   frag: FragInfo | null;
+  tier: Tier;
+  /** Parfum pour enfant, brume, coffret : jamais suggere */
+  hidden: boolean;
+  /** Doublon d'une autre fiche : ni suggere, ni cherche */
+  duplicate: boolean;
 }
 
 export interface Traits {
@@ -115,6 +165,8 @@ export interface Traits {
 
 export interface Db {
   perfumes: Perfume[];
+  /** Fiches et maisons visibles (sans les doublons) */
+  stats: { perfumes: number; brands: number };
   notes: NoteInfo[];
   brands: Brand[];
   accords: AccordInfo[];
@@ -122,10 +174,12 @@ export interface Db {
   vecs: Float32Array;
   byKey: Map<string, number>;
   families: string[];
+  /** Poids de chaque categorie de notes sur les 8 axes */
+  catAxes: Record<string, number[]>;
   source: string;
 }
 
-const FAMILY_COLORS = ['#E6A3B4', '#9A7656', '#C88A3F', '#9D93C8', '#E6C845', '#6F7A4E', '#7C4A2B'];
+const FAMILY_COLORS = ['#B9B9B9', '#7D7D7D', '#949494', '#9C9C9C', '#C2C2C2', '#727272', '#555555'];
 
 let cache: Db | null = null;
 
@@ -144,9 +198,20 @@ export function getDb(): Db {
   const catWeights = raw.cats.map((c) => toAxisArray(c.w));
   const famWeights = raw.fams.map((f) => toAxisArray(f.w));
   const subWeights = raw.subs.map((s) => toAxisArray(s.w));
-  const accords: AccordInfo[] = (raw.accords ?? []).map((a, id) => ({ id, name: a.n, color: a.c, w: toAxisArray(a.w) }));
+  const accords: AccordInfo[] = (raw.accords ?? []).map((a, id) => ({
+    id,
+    name: a.n,
+    color: grayHex(a.c),
+    w: toAxisArray(a.w),
+  }));
   const perfumerNames = raw.perfumers ?? [];
+  const tiers = raw.tiers ?? [];
+  const prive = new Set(raw.prive ?? []);
+  const hide = new Set(raw.hide ?? []);
+  const dupes = new Set(raw.dupes ?? []);
 
+  // Charte noir et blanc : les couleurs des notes deviennent des gris de meme clarte
+  for (const nt of raw.notes) nt[2] = grayHex(nt[2]);
   const notes: NoteInfo[] = raw.notes.map(([name, cat, color, layer], id) => ({
     id,
     name,
@@ -166,7 +231,7 @@ export function getDb(): Db {
   for (let i = 0; i < n; i++) {
     const [b, name, year, g, fam, sub, pnotes, conc, origin, texture, rf] = raw.p[i];
     const brand = raw.brands[b];
-    brandCounts[b]++;
+    if (!dupes.has(i)) brandCounts[b]++;
 
     acc.fill(0);
     for (const nid of pnotes) {
@@ -178,9 +243,10 @@ export function getDb(): Db {
     if (sub >= 0) for (let a = 0; a < N_AXES; a++) acc[a] += subWeights[sub][a];
     // Les accords Fragrantica resument la perception d'ensemble : poids fort, decroissant avec le rang
     if (rf) {
+      const aw = rf[11];
       rf[3].forEach((aid, rank) => {
         const w = accords[aid].w;
-        const k = 2.2 * ACCORD_RANK[rank];
+        const k = 2.2 * (aw ? Math.max(0.2, aw[rank] / 100) : ACCORD_RANK[rank] ?? 0.3);
         for (let a = 0; a < N_AXES; a++) acc[a] += k * w[a];
       });
     }
@@ -194,7 +260,7 @@ export function getDb(): Db {
     }
 
     const key = perfumeKey(brand, name);
-    byKey.set(key, i);
+    if (!dupes.has(i) || !byKey.has(key)) byKey.set(key, i);
     perfumes[i] = {
       id: i,
       key,
@@ -222,26 +288,61 @@ export function getDb(): Db {
             perfumers: rf[4].map((x) => perfumerNames[x]),
             rating: rf[5] / 100,
             votes: rf[6],
+            longevity: rf[7] ? Math.max(0, Math.min(1, (rf[7] / 100 - 1) / 4)) : null,
+            sillage: rf[8] ? Math.max(0, Math.min(1, (rf[8] / 100 - 1) / 3)) : null,
+            priceValue: rf[9] ? rf[9] / 100 : 0,
+            pop: rf[10] ?? 0,
+            accordWeights: rf[11] ?? null,
+            dominant: rf[12] ?? [],
           }
         : null,
+      tier: (prive.has(i) ? 1 : (tiers[b] ?? 5)) as Tier,
+      hidden: hide.has(i) || dupes.has(i),
+      duplicate: dupes.has(i),
     };
   }
 
   notes.forEach((nt) => (nt.count = noteCounts[nt.id]));
 
+  const brandVotes = new Array<number>(raw.brands.length).fill(0);
+  for (const p of perfumes) brandVotes[p.brandId] += p.frag?.votes ?? 0;
   const brands: Brand[] = raw.brands.map((name, id) => ({
     id,
     name,
     notable: notable.has(id),
     count: brandCounts[id],
     search: normalize(name),
+    tier: (tiers[id] ?? 5) as Tier,
+    votes: brandVotes[id],
   }));
 
-  cache = { perfumes, notes, brands, accords, vecs, byKey, families: raw.fams.map((f) => f.n), source: raw.source };
+  const catAxes: Record<string, number[]> = {};
+  raw.cats.forEach((c, i) => (catAxes[c.k] = catWeights[i]));
+  cache = {
+    perfumes,
+    stats: { perfumes: n - dupes.size, brands: brands.filter((b) => b.count > 0).length },
+    notes,
+    brands,
+    accords,
+    vecs,
+    byKey,
+    families: raw.fams.map((f) => f.n),
+    catAxes,
+    source: raw.source,
+  };
   return cache;
 }
 
-const ACCORD_RANK = [1, 0.85, 0.7, 0.55, 0.45];
+const ACCORD_RANK = [1, 0.85, 0.7, 0.55, 0.45, 0.35];
+
+/** Gris de meme clarte que la couleur donnee (« #D1213F » -> « #5B5B5B »). */
+function grayHex(hex: string): string {
+  if (!hex || hex[0] !== '#' || hex.length < 7) return hex;
+  const n = parseInt(hex.slice(1, 7), 16);
+  const l = Math.round(0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255));
+  const h = l.toString(16).padStart(2, '0');
+  return `#${h}${h}${h}`;
+}
 
 function toAxisArray(w: Record<string, number>): number[] {
   const out = new Array(N_AXES).fill(0);
@@ -267,7 +368,7 @@ function pickColor(pnotes: number[], raw: RawDb, topAxis: number, fam: number): 
     if (wanted.includes(raw.cats[cat].k)) return color;
   }
   if (pnotes.length > 0) return raw.notes[pnotes[0]][2];
-  return fam >= 0 ? FAMILY_COLORS[fam] : '#B89B72';
+  return fam >= 0 ? FAMILY_COLORS[fam] : '#9F9F9F';
 }
 
 export function vecOf(db: Db, id: number): number[] {
@@ -320,8 +421,11 @@ export function traitsOf(db: Db, p: Perfume): Traits {
   const baseShare = total ? layers[2].length / total : 0.4;
   const bonus = p.conc ? CONC_BONUS[p.conc] ?? 0 : 0;
   const clamp = (x: number) => Math.max(0.08, Math.min(0.95, x));
-  const sillage = clamp(0.38 + 0.12 * diff + bonus + 0.06 * p.texture);
-  const longevity = clamp(0.3 + 0.45 * baseShare + 0.06 * diff + bonus + 0.05 * p.texture);
+  // Les votes des membres priment sur l'estimation quand ils existent.
+  const estSillage = clamp(0.38 + 0.12 * diff + bonus + 0.06 * p.texture);
+  const estLongevity = clamp(0.3 + 0.45 * baseShare + 0.06 * diff + bonus + 0.05 * p.texture);
+  const sillage = p.frag?.sillage != null ? clamp(0.15 + 0.8 * p.frag.sillage) : estSillage;
+  const longevity = p.frag?.longevity != null ? clamp(0.1 + 0.85 * p.frag.longevity) : estLongevity;
 
   return { season, usage, sillage, longevity, pyramid: layers, pyramidReal: real };
 }
@@ -356,6 +460,7 @@ export function search(db: Db, query: string, limit = 60): SearchResult {
 
   const scored: { p: Perfume; s: number }[] = [];
   for (const p of db.perfumes) {
+    if (p.duplicate) continue;
     let ok = true;
     for (const t of tokens) {
       if (!p.search.includes(t)) {
@@ -379,7 +484,7 @@ export function search(db: Db, query: string, limit = 60): SearchResult {
   scored.sort((a, b) => b.s - a.s);
 
   const brands = db.brands
-    .filter((b) => tokens.every((t) => b.search.includes(t)))
+    .filter((b) => b.count > 0 && tokens.every((t) => b.search.includes(t)))
     .sort((a, b) => Number(b.search.startsWith(q)) - Number(a.search.startsWith(q)) || Number(b.notable) - Number(a.notable) || b.count - a.count)
     .slice(0, 6);
 

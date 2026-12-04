@@ -22,7 +22,7 @@ function mix(a: string, b: string, t: number): string {
   return `#${((1 << 24) | (m(16) << 8 * 2) | (m(8) << 8) | m(0)).toString(16).slice(1)}`;
 }
 
-const CAPS = ['#1B1B1B', '#1B1B1B', '#C9A86A', '#B9BDC2', '#6E4E34', '#ECE8E0', '#1B1B1B'];
+const CAPS = ['#1B1B1B', '#1B1B1B', '#ABABAB', '#BCBCBC', '#555555', '#E8E8E8', '#1B1B1B'];
 
 interface Props {
   perfume: Pick<Perfume, 'brand' | 'name' | 'color'>;
@@ -35,9 +35,9 @@ export function Bottle({ perfume, size = 120 }: Props) {
   const h = hash(perfume.brand);
   const shape = h % 5;
   const cap = CAPS[(h >>> 4) % CAPS.length];
-  const capDark = cap === '#1B1B1B' || cap === '#6E4E34';
-  const juice = mix(perfume.color, '#E8CFA0', 0.42);
-  const juiceDeep = mix(perfume.color, '#5A3A1E', 0.2);
+  const capDark = cap === '#1B1B1B' || cap === '#555555';
+  const juice = mix(perfume.color, '#D1D1D1', 0.42);
+  const juiceDeep = mix(perfume.color, '#404040', 0.2);
   const label = initials(perfume.brand);
   const w = size * (100 / 140);
 
@@ -59,13 +59,13 @@ export function Bottle({ perfume, size = 120 }: Props) {
 
   const labelBlock = (x: number, y: number, lw: number, lh: number, dark: boolean) => (
     <G>
-      <Rect x={x} y={y} width={lw} height={lh} fill={dark ? '#141414' : '#FBFAF7'} />
-      <Rect x={x + 2} y={y + 2} width={lw - 4} height={lh - 4} fill="none" stroke={dark ? '#C9A86A' : '#9A9A9A'} strokeWidth={0.5} />
+      <Rect x={x} y={y} width={lw} height={lh} fill={dark ? '#141414' : '#FAFAFA'} />
+      <Rect x={x + 2} y={y + 2} width={lw - 4} height={lh - 4} fill="none" stroke={dark ? '#ABABAB' : '#9A9A9A'} strokeWidth={0.5} />
       <SvgText
         x={x + lw / 2}
         y={y + lh / 2 + 2.5}
         fontSize={lh > 22 ? 8 : 6.5}
-        fill={dark ? '#EDE6D6' : '#2A2A2A'}
+        fill={dark ? '#E6E6E6' : '#2A2A2A'}
         textAnchor="middle"
         fontFamily="Jost_500Medium"
         letterSpacing={1}
@@ -100,7 +100,7 @@ export function Bottle({ perfume, size = 120 }: Props) {
         <G>
           <Rect x={38} y={6} width={24} height={30} rx={2} fill={`url(#c${id})`} />
           {[12, 18, 24, 30].map((y) => (
-            <Line key={y} x1={38} y1={y} x2={62} y2={y} stroke="#000" strokeOpacity={0.35} strokeWidth={0.6} />
+            <Line key={y} x1={38} y1={y} x2={62} y2={y} stroke="#000000" strokeOpacity={0.35} strokeWidth={0.6} />
           ))}
           <Rect x={34} y={36} width={32} height={98} rx={5} fill={`url(#j${id})`} />
           <Rect x={34} y={36} width={32} height={98} rx={5} fill="none" stroke="#FFFFFF" strokeOpacity={0.5} />
@@ -140,7 +140,7 @@ export function Bottle({ perfume, size = 120 }: Props) {
         <G>
           <Path d="M36 30 C 36 14 42 6 50 6 C 58 6 64 14 64 30 Z" fill={`url(#c${id})`} />
           {[38, 44, 50, 56, 62].map((x) => (
-            <Line key={x} x1={x} y1={12} x2={x} y2={30} stroke="#000" strokeOpacity={0.2} strokeWidth={0.6} />
+            <Line key={x} x1={x} y1={12} x2={x} y2={30} stroke="#000000" strokeOpacity={0.2} strokeWidth={0.6} />
           ))}
           <Rect x={34} y={30} width={32} height={8} rx={1} fill={mix(cap, '#000000', 0.2)} />
           <Rect x={18} y={40} width={64} height={94} rx={14} fill={`url(#j${id})`} />
@@ -154,7 +154,7 @@ export function Bottle({ perfume, size = 120 }: Props) {
   return (
     <Svg width={w} height={size} viewBox="0 0 100 140">
       {glass}
-      <Ellipse cx={50} cy={136} rx={30} ry={2.5} fill="#000" opacity={0.08} />
+      <Ellipse cx={50} cy={136} rx={30} ry={2.5} fill="#000000" opacity={0.08} />
       {body}
     </Svg>
   );

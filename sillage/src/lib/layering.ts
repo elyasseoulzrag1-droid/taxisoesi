@@ -1,4 +1,6 @@
 import { type Db, N_AXES, type Perfume, traitsOf } from './db';
+import { isCurated } from './niche';
+import { hasPhoto } from './photos';
 
 /** Une association de deux parfums a superposer. */
 export interface LayerPair {
@@ -14,6 +16,10 @@ export interface LayerPair {
   /** Phrase d'explication */
   why: string;
   result: string;
+  /** Detail du score (0..1) : notes en commun, contraste utile, ecart de richesse, accord classique */
+  parts: { harmony: number; contrast: number; balance: number; accord: number };
+  /** Vaporisations conseillees : fond puis voile */
+  spray: [number, number];
 }
 
 const ADJ = ['hespéridé', 'animal', 'boisé', 'épicé', 'floral', 'fruité', 'gourmand', 'vert'];
@@ -121,7 +127,19 @@ export function layerPair(db: Db, a: Perfume, b: Perfume): LayerPair {
   const brings = topLayer.filter((n) => !baseSet.has(n)).slice(0, 3);
 
   const raw = (0.3 * harmony + 0.25 * complement + 0.3 * ruleScore + 0.15 * balance) * penalty;
-  return { base: base.id, top: top.id, score: CLAMP(Math.pow(raw, 0.8)), shared: shared.slice(0, 4), brings, why: why.trim(), result };
+  // Le voile plus puissant que le fond : une seule touche, sinon il couvre tout
+  const spray: [number, number] = tTop.sillage > tBase.sillage + 0.1 ? [2, 1] : tBase.sillage > 0.7 ? [1, 1] : [2, 2];
+  return {
+    base: base.id,
+    top: top.id,
+    score: CLAMP(Math.pow(raw, 0.8)),
+    shared: shared.slice(0, 4),
+    brings,
+    why: why.trim(),
+    result,
+    parts: { harmony, contrast: complement, balance, accord: ruleScore },
+    spray,
+  };
 }
 
 /** Meilleures associations parmi une liste, eventuellement autour d'un parfum donne. */
@@ -138,11 +156,50 @@ export function bestPairs(db: Db, ids: number[], focus: number | null, count = 2
   return out.slice(0, count);
 }
 
-/** Parfums connus (beaucoup d'avis Fragrantica), pour proposer des associations sans collection. */
-export function popularIds(db: Db, count = 250): number[] {
-  return db.perfumes
-    .filter((p) => (p.frag?.votes ?? 0) > 1500)
-    .sort((a, b) => (b.frag!.votes ?? 0) - (a.frag!.votes ?? 0))
-    .slice(0, count)
-    .map((p) => p.id);
+let curated: number[] | null = null;
+
+/**
+ * Vivier de parfums de niche pour les idees d'associations : maisons de niche et collections privees,
+ * bien notes et suivis par les membres, photographies de preference, quatre par maison au plus.
+ */
+export function curatedIds(db: Db, count = 320): number[] {
+  if (!curated) {
+    const scored = db.perfumes
+      .filter((p) => isCurated(p) && p.frag!.votes >= 150 && p.frag!.rating >= 3.7)
+      .map((p) => ({
+        id: p.id,
+        b: p.brandId,
+        s: Math.log10(p.frag!.votes) * (p.frag!.rating - 2.5) * (hasPhoto(p.id) ? 1.25 : 1) * (p.tier === 0 ? 1.1 : 1),
+      }))
+      .sort((x, y) => y.s - x.s);
+    const per = new Map<number, number>();
+    curated = [];
+    for (const x of scored) {
+      const c = per.get(x.b) ?? 0;
+      if (c >= 4) continue;
+      per.set(x.b, c + 1);
+      curated.push(x.id);
+    }
+  }
+  return curated.slice(0, count);
+}
+
+/** Ancien nom, garde pour compatibilite : le vivier est desormais la niche. */
+export const popularIds = curatedIds;
+
+/** Duos signature de la maison : meilleures associations parmi les grands noms de la niche. */
+export function signatureDuos(db: Db, count = 8): LayerPair[] {
+  const pool = curatedIds(db, 36);
+  const pairs = bestPairs(db, pool, null, 60);
+  // Un parfum ne revient pas plus de deux fois
+  const seen = new Map<number, number>();
+  const out: LayerPair[] = [];
+  for (const x of pairs) {
+    if ((seen.get(x.base) ?? 0) >= 2 || (seen.get(x.top) ?? 0) >= 2) continue;
+    seen.set(x.base, (seen.get(x.base) ?? 0) + 1);
+    seen.set(x.top, (seen.get(x.top) ?? 0) + 1);
+    out.push(x);
+    if (out.length >= count) break;
+  }
+  return out;
 }

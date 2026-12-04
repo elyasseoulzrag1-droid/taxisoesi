@@ -32,6 +32,7 @@ export type IconName =
   | 'glass'
   | 'allUsage'
   | 'chevron'
+  | 'arrow'
   | 'undo'
   | 'pencil'
   | 'flask'
@@ -70,6 +71,9 @@ export function Icon({ name, size = 24, color = '#121212', strokeWidth = 1.4 }: 
       break;
     case 'chevron':
       body = <Path d="M9 5 L16 12 L9 19" {...s} />;
+      break;
+    case 'arrow':
+      body = <Path d="M4 12 H19.5 M13.5 6 L19.5 12 L13.5 18" {...s} />;
       break;
     case 'close':
       body = (

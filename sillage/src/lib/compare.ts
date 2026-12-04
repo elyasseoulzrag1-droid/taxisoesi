@@ -146,6 +146,7 @@ export function findDupes(db: Db, id: number, mode: DupeMode, count = 30): Dupe[
     if (i === id) continue;
     const q = db.perfumes[i];
     if (q.brandId === p.brandId && q.name.split(' ')[0].toLowerCase() === firstWord) continue;
+    if (q.hidden || (q.tier === 5 && !q.frag)) continue;
     if (mode === 'moinsCher') {
       const t = tierOf(q);
       if (t === null || t >= tier!) continue;

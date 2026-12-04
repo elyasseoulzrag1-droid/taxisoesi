@@ -101,7 +101,7 @@ export function ActionSheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: 'rgba(28,25,21,0.38)' },
+  backdrop: { backgroundColor: 'rgba(25,25,25,0.38)' },
   sheet: {
     position: 'absolute',
     left: 0,

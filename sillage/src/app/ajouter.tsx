@@ -86,7 +86,7 @@ export default function AddPerfume() {
         ListEmptyComponent={
           <Text style={styles.hint}>
             {dq.trim().length === 0
-              ? `Tapez le nom d'un parfum ou d'une maison parmi ${db.perfumes.length.toLocaleString('fr-FR')} références.`
+              ? `Tapez le nom d'un parfum ou d'une maison parmi ${db.stats.perfumes.toLocaleString('fr-FR')} références.`
               : `Aucun résultat pour « ${dq.trim()} ». Essayez avec moins de mots, ou le nom de la maison seul.`}
           </Text>
         }

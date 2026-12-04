@@ -27,7 +27,7 @@ export default function BrandScreen() {
 
   const items = useMemo(() => {
     if (!brand) return [];
-    const list = db.perfumes.filter((p) => p.brandId === brand.id);
+    const list = db.perfumes.filter((p) => p.brandId === brand.id && !p.duplicate);
     if (sort === 'affinite') list.sort((a, b) => scores[b.id] - scores[a.id]);
     else if (sort === 'recent') list.sort((a, b) => b.year - a.year);
     else list.sort((a, b) => a.name.localeCompare(b.name, 'fr'));

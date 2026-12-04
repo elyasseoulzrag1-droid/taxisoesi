@@ -1,16 +1,16 @@
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { LinearGradient } from 'expo-linear-gradient';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../components/Icon';
 import { FadeIn, Tap } from '../../components/motion';
-import { artGradient, PerfumeArt } from '../../components/PerfumeArt';
-import { AffinityPill, Chips, Header, PerfumeRow, RoundIcon } from '../../components/ui';
+import { PerfumeArt } from '../../components/PerfumeArt';
+import { Chips, Header, PerfumeRow, RoundIcon } from '../../components/ui';
 import { getDb } from '../../lib/db';
 import { useReco } from '../../lib/hooks';
-import { affinityPct, isWearable, ranked } from '../../lib/reco';
+import { isCurated, tierBadge } from '../../lib/niche';
+import { affinityPct, isWearable, ranked, whyForMe, whyText } from '../../lib/reco';
 import { useStore } from '../../lib/store';
-import { colors, fonts, gutter, radius, shadow } from '../../lib/theme';
+import { colors, fonts, gutter, radius } from '../../lib/theme';
 
 type Filter = 'all' | 'suivies' | `f${number}`;
 
@@ -33,8 +33,9 @@ export default function Selection() {
     const followedSet = new Set(followed);
     const fam = filter.startsWith('f') ? Number(filter.slice(1)) : -1;
     const all = ranked(db, scores, profile, 500, (p) => {
-      if (!isWearable(p)) return false;
-      if (filter === 'suivies') return followedSet.has(p.brand);
+      // Maisons suivies : toutes, meme les grandes marques ; sinon la selection niche de Sillage.
+      if (filter === 'suivies') return followedSet.has(p.brand) && isWearable(p);
+      if (!isCurated(p)) return false;
       if (fam >= 0) return p.famIdx === fam;
       return true;
     });
@@ -108,27 +109,39 @@ export default function Selection() {
 
 /** Meilleure piste, mise en avant en tete de liste. */
 function TopPick({ id, affinity }: { id: number; affinity: number }) {
-  const p = getDb().perfumes[id];
+  const db = getDb();
+  const { profile } = useReco();
+  const p = db.perfumes[id];
+  const reason = whyText(db, whyForMe(db, profile, id));
+  const badge = tierBadge(p);
   return (
     <FadeIn>
-      <Tap onPress={() => router.push(`/parfum/${p.id}`)} scaleTo={0.98} style={styles.topWrap}>
-        <LinearGradient colors={artGradient(p, 0.86, 0.62)} style={styles.top}>
-          <View style={{ flex: 1, paddingRight: 8 }}>
-            <Text style={styles.topKicker}>Votre meilleure piste</Text>
-            <Text style={styles.topName} numberOfLines={3}>
-              {p.name}
+      <Tap onPress={() => router.push(`/parfum/${p.id}`)} scaleTo={0.98} style={styles.top}>
+        <View style={styles.topText}>
+          <Text style={styles.topKicker}>Votre meilleure piste</Text>
+          <Text style={styles.topName} numberOfLines={3}>
+            {p.name}
+          </Text>
+          <View style={styles.topBrandRow}>
+            <Text style={styles.topBrand} numberOfLines={1}>
+              {p.brand}
             </Text>
-            <Text style={styles.topBrand}>{p.brand}</Text>
-            <AffinityPill
-              value={affinity}
-              style={{
-                marginTop: 14,
-                backgroundColor: 'rgba(255,255,255,0.9)',
-              }}
-            />
+            {badge ? <Text style={styles.topBadge}>{badge}</Text> : null}
           </View>
-          <PerfumeArt perfume={p} size={150} photoSize={184} ground />
-        </LinearGradient>
+          {reason ? (
+            <Text style={styles.topReason} numberOfLines={2}>
+              {reason}
+            </Text>
+          ) : null}
+          <View style={styles.topAffinity}>
+            <Text style={styles.topPct}>
+              {affinity}
+              <Text style={styles.topPctUnit}> %</Text>
+            </Text>
+            <Text style={styles.topPctLabel}>Affinité</Text>
+          </View>
+        </View>
+        <PerfumeArt perfume={p} size={150} photoSize={190} />
       </Tap>
     </FadeIn>
   );
@@ -146,21 +159,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   saveOn: { backgroundColor: colors.testStrong },
-  topWrap: { marginBottom: 16, borderRadius: radius.card, backgroundColor: colors.card, ...shadow },
   top: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: radius.card,
+    marginBottom: 18,
     paddingLeft: 20,
-    paddingRight: 8,
-    paddingVertical: 12,
-    overflow: 'hidden',
+    paddingRight: 6,
+    paddingVertical: 18,
+    backgroundColor: colors.card,
+    borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.faint,
   },
+  topText: { flex: 1, paddingRight: 6 },
   topKicker: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11,
-    letterSpacing: 1.4,
-    color: colors.inkSoft,
+    fontSize: 10.5,
+    letterSpacing: 2.4,
+    color: colors.muted,
     textTransform: 'uppercase',
   },
   topName: {
@@ -168,13 +184,44 @@ const styles = StyleSheet.create({
     fontSize: 27,
     lineHeight: 31,
     color: colors.ink,
-    marginTop: 6,
+    marginTop: 8,
   },
+  topBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   topBrand: {
-    fontFamily: fonts.sans,
-    fontSize: 14,
+    flexShrink: 1,
+    fontFamily: fonts.sansMedium,
+    fontSize: 10.5,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
     color: colors.inkSoft,
-    marginTop: 4,
+  },
+  topBadge: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 8.5,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.ink,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.ink,
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+  },
+  topReason: {
+    fontFamily: fonts.sans,
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: colors.inkSoft,
+    marginTop: 10,
+  },
+  topAffinity: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 14 },
+  topPct: { fontFamily: fonts.displayLight, fontSize: 34, lineHeight: 38, color: colors.ink },
+  topPctUnit: { fontSize: 16 },
+  topPctLabel: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 10,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    color: colors.muted,
   },
   empty: {
     textAlign: 'center',
