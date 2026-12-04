@@ -318,14 +318,14 @@ export function similar(db: Db, id: number, count = 10): number[] {
 }
 
 const FACETS: { label: string; color: string }[] = [
-  { label: 'hespéridée', color: '#ADADAD' },
-  { label: 'animale', color: '#626262' },
-  { label: 'boisée', color: '#7C7C7C' },
-  { label: 'épicée', color: '#646464' },
-  { label: 'florale', color: '#939393' },
-  { label: 'fruitée', color: '#959595' },
-  { label: 'gourmande', color: '#ACACAC' },
-  { label: 'verte', color: '#8B8B8B' },
+  { label: 'hespéridée', color: '#D9B21E' },
+  { label: 'animale', color: '#7A5A48' },
+  { label: 'boisée', color: '#9A7A3A' },
+  { label: 'épicée', color: '#B5452E' },
+  { label: 'florale', color: '#C77A8C' },
+  { label: 'fruitée', color: '#EE7F1E' },
+  { label: 'gourmande', color: '#E0A060' },
+  { label: 'verte', color: '#6FA35A' },
 ];
 
 /** Facettes aimees, pour l'analyse du profil. */
@@ -338,11 +338,11 @@ export function facetsOf(db: Db, profile: Profile): { label: string; color: stri
     if (s > 0) catScore[db.notes[nid].cat] = (catScore[db.notes[nid].cat] ?? 0) + s;
   });
   const extra: { label: string; color: string; s: number }[] = [
-    { label: 'crémeuse', color: '#ACACAC', s: (catScore.gourmand ?? 0) * 0.6 + (catScore.fleur_blanche ?? 0) * 0.3 },
-    { label: 'poudrée', color: '#A3A3A3', s: catScore.poudre ?? 0 },
-    { label: 'musquée', color: '#929292', s: catScore.musc ?? 0 },
-    { label: 'aquatique', color: '#979797', s: catScore.marin ?? 0 },
-    { label: 'ambrée', color: '#949494', s: catScore.ambre ?? 0 },
+    { label: 'crémeuse', color: '#D2A08A', s: (catScore.gourmand ?? 0) * 0.6 + (catScore.fleur_blanche ?? 0) * 0.3 },
+    { label: 'poudrée', color: '#A799CD', s: catScore.poudre ?? 0 },
+    { label: 'musquée', color: '#9C8F86', s: catScore.musc ?? 0 },
+    { label: 'aquatique', color: '#6F9FD8', s: catScore.marin ?? 0 },
+    { label: 'ambrée', color: '#C88A3F', s: catScore.ambre ?? 0 },
   ];
   extra.sort((a, b) => b.s - a.s);
   for (const e of extra) {

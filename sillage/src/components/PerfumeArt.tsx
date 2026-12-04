@@ -84,9 +84,9 @@ function Ground({ width, height }: { width: number; height: number }) {
     >
       <Defs>
         <RadialGradient id="ground" cx="50%" cy="50%" rx="50%" ry="50%">
-          <Stop offset="0" stopColor="#191919" stopOpacity={0.22} />
-          <Stop offset="0.55" stopColor="#191919" stopOpacity={0.08} />
-          <Stop offset="1" stopColor="#191919" stopOpacity={0} />
+          <Stop offset="0" stopColor="#1C1915" stopOpacity={0.22} />
+          <Stop offset="0.55" stopColor="#1C1915" stopOpacity={0.08} />
+          <Stop offset="1" stopColor="#1C1915" stopOpacity={0} />
         </RadialGradient>
       </Defs>
       <Ellipse cx={gw / 2} cy={gh / 2} rx={gw / 2} ry={gh / 2} fill="url(#ground)" />

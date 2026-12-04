@@ -144,7 +144,7 @@ export default function Profil() {
         style={[styles.hero, { paddingTop: insets.top + 14 }]}
       >
         <View style={styles.heroTop}>
-          <LinearGradient colors={[colors.ink, '#3E3E3E']} style={styles.avatar}>
+          <LinearGradient colors={[colors.ink, '#4A3B2C']} style={styles.avatar}>
             {firstName ? (
               <Text style={styles.avatarText}>{initials(firstName)}</Text>
             ) : (
@@ -275,7 +275,7 @@ export default function Profil() {
         </SectionTitle>
         {signature ? (
           <Tap onPress={() => router.push(`/parfum/${signature.id}`)} scaleTo={0.98}>
-            <LinearGradient colors={[colors.dark, '#313131']} style={styles.signature}>
+            <LinearGradient colors={[colors.dark, '#3A2F25']} style={styles.signature}>
               <View style={[styles.signatureArt, photosAreCut() && styles.signatureArtBare]}>
                 <PerfumeArt perfume={signature} size={120} photoSize={150} />
               </View>
@@ -706,7 +706,7 @@ const styles = StyleSheet.create({
     width: 116,
     height: 150,
     borderRadius: radius.tile,
-    backgroundColor: '#F2F2F2',
+    backgroundColor: '#F5F1EB',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

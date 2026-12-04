@@ -15,8 +15,11 @@ import { computeReco, currentInput } from '../../lib/hooks';
 import { tierBadge } from '../../lib/niche';
 import { affinityPct, buildDeck, type PersonalWhy, whyForMe, whyText } from '../../lib/reco';
 import { type Status, useStore } from '../../lib/store';
-import { colors, fonts, gutter, radius, shadow, softShadow } from '../../lib/theme';
+import { colors, fonts, gutter, lightness, radius, shadow, softShadow, tint } from '../../lib/theme';
 import { haptic } from '../../lib/util';
+
+/** Texte lisible sur la couleur d'une note. */
+const noteInk = (c: string) => (lightness(c) > 0.62 ? colors.ink : colors.white);
 
 interface Card {
   id: number;
@@ -314,7 +317,7 @@ const DiscoverCard = memo(function DiscoverCard({
   const db = getDb();
   const artH = height - INFO_H;
   const liked = new Set(why?.liked ?? []);
-  // Les notes aimees d'abord, en noir ; puis les autres
+  // Les notes aimees d'abord, en couleur pleine ; puis les autres
   const notes = [...(why?.liked ?? []), ...p.notes.filter((n) => !liked.has(n))].slice(0, 7).map((n) => db.notes[n]);
   const t = traitsOf(db, p);
   const accords = (p.frag?.accords ?? []).slice(0, 3).map((a) => db.accords[a].name);
@@ -358,7 +361,7 @@ const DiscoverCard = memo(function DiscoverCard({
         </Text>
         {reason ? (
           <View style={styles.reason}>
-            <Icon name={why?.ref ? 'heart' : 'sparkle'} size={13} color={colors.ink} strokeWidth={1.6} />
+            <Icon name={why?.ref ? 'heart' : 'sparkle'} size={13} color={colors.champagne} strokeWidth={1.6} />
             <Text style={styles.reasonText} numberOfLines={1}>
               {reason}
             </Text>
@@ -393,8 +396,14 @@ const DiscoverCard = memo(function DiscoverCard({
         </View>
         <View style={styles.notes}>
           {notes.map((n) => (
-            <View key={n.id} style={[styles.note, liked.has(n.id) && styles.noteLiked]}>
-              <Text style={[styles.noteText, liked.has(n.id) && styles.noteTextLiked]}>{n.name}</Text>
+            <View
+              key={n.id}
+              style={[styles.note, { backgroundColor: liked.has(n.id) ? n.color : tint(n.color, 0.78) }]}
+            >
+              {liked.has(n.id) ? (
+                <Icon name="heartFill" size={10} color={noteInk(n.color)} strokeWidth={1.4} />
+              ) : null}
+              <Text style={[styles.noteText, liked.has(n.id) && { color: noteInk(n.color) }]}>{n.name}</Text>
             </View>
           ))}
         </View>
@@ -460,21 +469,21 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     letterSpacing: 2,
     textTransform: 'uppercase',
-    color: colors.ink,
+    color: colors.champagne,
   },
   affinityValue: { fontFamily: fonts.displayLight, fontSize: 40, lineHeight: 46, color: colors.ink },
   affinityUnit: { fontSize: 20 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nicheTag: {
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.ink,
+    borderColor: colors.champagne,
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
   nicheText: {
     fontFamily: fonts.sansMedium,
     fontSize: 9,
-    color: colors.ink,
+    color: colors.champagne,
     letterSpacing: 1.6,
     textTransform: 'uppercase',
   },
@@ -575,12 +584,12 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   note: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.faint,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: radius.button,
     paddingHorizontal: 9,
     paddingVertical: 5,
   },
-  noteLiked: { backgroundColor: colors.ink, borderColor: colors.ink },
-  noteText: { fontFamily: fonts.sans, fontSize: 12, color: colors.inkSoft },
-  noteTextLiked: { color: colors.white },
+  noteText: { fontFamily: fonts.sans, fontSize: 12, color: colors.ink },
 });

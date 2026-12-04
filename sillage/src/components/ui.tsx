@@ -241,7 +241,7 @@ export function AffinityPill({
     <View style={[styles.affinity, style]} accessibilityLabel={`${v} % d'affinité`}>
       <Text style={[styles.affinityText, { color: ink }]}>{v} %</Text>
       <View style={[styles.affinityTrack, onDark && { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
-        <View style={[styles.affinityFill, { width: `${v}%`, backgroundColor: ink }]} />
+        <View style={[styles.affinityFill, { width: `${v}%`, backgroundColor: onDark ? colors.white : colors.champagne }]} />
       </View>
       <Text style={[styles.affinityLabel, onDark && { color: colors.onDarkMuted }]}>Affinité</Text>
     </View>
@@ -472,7 +472,7 @@ export function NoteBubble({
             style={{
               fontFamily: fonts.sansMedium,
               fontSize: size * 0.3,
-              color: lightBg ? 'rgba(25,25,25,0.5)' : '#FFFFFF',
+              color: lightBg ? 'rgba(28,25,21,0.5)' : '#FFFFFF',
             }}
           >
             {note.name.slice(0, 1).toUpperCase()}

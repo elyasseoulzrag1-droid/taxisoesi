@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 2.2,
     textTransform: 'uppercase',
-    color: colors.onDarkMuted,
+    color: colors.champagne,
   },
   teaserText: {
     fontFamily: fonts.display,
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 2.6,
     textTransform: 'uppercase',
-    color: colors.muted,
+    color: colors.champagne,
   },
   title: {
     fontFamily: fonts.displayLight,

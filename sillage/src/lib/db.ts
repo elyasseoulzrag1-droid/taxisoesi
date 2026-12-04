@@ -179,7 +179,7 @@ export interface Db {
   source: string;
 }
 
-const FAMILY_COLORS = ['#B9B9B9', '#7D7D7D', '#949494', '#9C9C9C', '#C2C2C2', '#727272', '#555555'];
+const FAMILY_COLORS = ['#E6A3B4', '#9A7656', '#C88A3F', '#9D93C8', '#E6C845', '#6F7A4E', '#7C4A2B'];
 
 let cache: Db | null = null;
 
@@ -201,7 +201,7 @@ export function getDb(): Db {
   const accords: AccordInfo[] = (raw.accords ?? []).map((a, id) => ({
     id,
     name: a.n,
-    color: grayHex(a.c),
+    color: a.c,
     w: toAxisArray(a.w),
   }));
   const perfumerNames = raw.perfumers ?? [];
@@ -210,8 +210,6 @@ export function getDb(): Db {
   const hide = new Set(raw.hide ?? []);
   const dupes = new Set(raw.dupes ?? []);
 
-  // Charte noir et blanc : les couleurs des notes deviennent des gris de meme clarte
-  for (const nt of raw.notes) nt[2] = grayHex(nt[2]);
   const notes: NoteInfo[] = raw.notes.map(([name, cat, color, layer], id) => ({
     id,
     name,
@@ -335,15 +333,6 @@ export function getDb(): Db {
 
 const ACCORD_RANK = [1, 0.85, 0.7, 0.55, 0.45, 0.35];
 
-/** Gris de meme clarte que la couleur donnee (« #D1213F » -> « #5B5B5B »). */
-function grayHex(hex: string): string {
-  if (!hex || hex[0] !== '#' || hex.length < 7) return hex;
-  const n = parseInt(hex.slice(1, 7), 16);
-  const l = Math.round(0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255));
-  const h = l.toString(16).padStart(2, '0');
-  return `#${h}${h}${h}`;
-}
-
 function toAxisArray(w: Record<string, number>): number[] {
   const out = new Array(N_AXES).fill(0);
   for (const k of Object.keys(w)) out[AXIS_KEYS[k]] += w[k];
@@ -368,7 +357,7 @@ function pickColor(pnotes: number[], raw: RawDb, topAxis: number, fam: number): 
     if (wanted.includes(raw.cats[cat].k)) return color;
   }
   if (pnotes.length > 0) return raw.notes[pnotes[0]][2];
-  return fam >= 0 ? FAMILY_COLORS[fam] : '#9F9F9F';
+  return fam >= 0 ? FAMILY_COLORS[fam] : '#B89B72';
 }
 
 export function vecOf(db: Db, id: number): number[] {

@@ -17,12 +17,12 @@ export interface ShelfGroup {
  * Couleur du mur. Chaque emplacement est peint de la meme teinte : le blanc des photos
  * s'y fond (mode « multiply ») meme pendant les animations, qui isolent le rendu.
  */
-const WALL = '#E6E6E6';
+const WALL = '#EEE5D8';
 /** Chene clair : dessus, chant, ombre portee. */
-const PLANK_TOP: [string, string] = ['#D2D2D2', '#BCBCBC'];
-const PLANK_FRONT: [string, string] = ['#A2A2A2', '#838383'];
-const PLANK_SHADOW: [string, string] = ['rgba(69,69,69,0.20)', 'rgba(69,69,69,0)'];
-const BRASS: [string, string] = ['#DEDEDE', '#A6A6A6'];
+const PLANK_TOP: [string, string] = ['#E6CFAB', '#D6B78E'];
+const PLANK_FRONT: [string, string] = ['#C49C6C', '#A67C4F'];
+const PLANK_SHADOW: [string, string] = ['rgba(92,64,36,0.20)', 'rgba(92,64,36,0)'];
+const BRASS: [string, string] = ['#F0DDB2', '#C9A263'];
 
 function chunk<T>(list: T[], n: number): T[][] {
   const out: T[][] = [];
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
     bottom: 2,
     height: 9,
     borderRadius: 999,
-    backgroundColor: 'rgba(52,52,52,0.16)',
+    backgroundColor: 'rgba(70,48,26,0.16)',
   },
   badge: {
     position: 'absolute',
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 9.5,
     letterSpacing: 1.4,
-    color: '#3A3A3A',
+    color: '#4A3720',
     textTransform: 'uppercase',
   },
   captions: { flexDirection: 'row', marginTop: -6 },

@@ -1,39 +1,39 @@
 import { Platform } from 'react-native';
 
 /**
- * Identite visuelle de Sillage : noir et blanc, a la maniere d'une maison de parfum.
- * Fonds blancs et gris tres clairs, encre noire, aucun accent de couleur ; les seules couleurs
- * de l'appli sont celles des photos de flacons.
+ * Identite visuelle de Sillage : ivoire, encre chaude, touche champagne.
+ * Une seule famille de fonds (ivoire pour les ecrans, blanc pour les cartes) pour un rendu calme et coherent.
+ * Le layering garde sa propre charte noir et blanc (src/app/layering.tsx).
  */
 export const colors = {
   /** Fond des ecrans. */
-  bg: '#F6F6F6',
+  bg: '#FAF8F5',
   /** Cartes et feuilles. */
   card: '#FFFFFF',
   /** Puces, champs, pistes de jauge. */
-  surface: '#EFEFEF',
-  surfaceAlt: '#E4E4E4',
-  ink: '#111111',
-  inkSoft: '#3D3D3D',
-  muted: '#8C8C8C',
-  faint: '#C6C6C6',
-  line: '#E6E6E6',
-  /** Sections sombres (profil, dressing, panneaux). */
-  dark: '#0D0D0D',
-  darkSoft: '#1B1B1B',
-  darkLine: '#343434',
-  onDark: '#FFFFFF',
-  onDarkMuted: '#9B9B9B',
-  /** Accent : le noir lui-meme. */
-  champagne: '#111111',
-  accent: '#111111',
-  accentSoft: '#EFEFEF',
-  like: '#EFEFEF',
-  likeStrong: '#111111',
-  nope: '#F4F4F4',
-  nopeStrong: '#6E6E6E',
-  test: '#EFEFEF',
-  testStrong: '#3D3D3D',
+  surface: '#F2EEE8',
+  surfaceAlt: '#E9E3DA',
+  ink: '#1C1915',
+  inkSoft: '#4B453E',
+  muted: '#8F877D',
+  faint: '#C5BDB2',
+  line: '#ECE6DD',
+  /** Sections sombres (profil, dressing). */
+  dark: '#221D19',
+  darkSoft: '#2E2823',
+  darkLine: '#4A423B',
+  onDark: '#F6F1EA',
+  onDarkMuted: '#ADA398',
+  /** Accent : champagne. */
+  champagne: '#B08A5A',
+  accent: '#B08A5A',
+  accentSoft: '#F3EADD',
+  like: '#DCEFE5',
+  likeStrong: '#3E8C68',
+  nope: '#F3DEDB',
+  nopeStrong: '#B5544B',
+  test: '#F1E6CC',
+  testStrong: '#A07D3B',
   white: '#FFFFFF',
 };
 
@@ -59,29 +59,29 @@ export const caps = {
   fontSize: 11.5,
   letterSpacing: 2.2,
   textTransform: 'uppercase' as const,
-  color: '#111111',
+  color: '#1C1915',
 };
 
 export const shadow = Platform.select({
-  web: { boxShadow: '0 8px 28px rgba(0,0,0,0.08)' } as object,
+  web: { boxShadow: '0 10px 30px rgba(44,32,20,0.10)' } as object,
   default: {
-    shadowColor: '#000000',
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    shadowColor: '#2C2014',
+    shadowOpacity: 0.1,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 5,
   },
 }) as object;
 
 /** Ombre legere des cartes de liste. */
 export const softShadow = Platform.select({
-  web: { boxShadow: '0 1px 6px rgba(0,0,0,0.04)' } as object,
+  web: { boxShadow: '0 2px 12px rgba(44,32,20,0.06)' } as object,
   default: {
-    shadowColor: '#000000',
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
+    shadowColor: '#2C2014',
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
 }) as object;
 

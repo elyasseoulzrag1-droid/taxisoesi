@@ -315,9 +315,9 @@ function Intro({ onStart }: { onStart: () => void }) {
   const db = getDb();
   const insets = useSafeAreaInsets();
   const samples = [
-    { brand: 'Maison Ambre', name: 'Nuit', color: '#949494' },
-    { brand: 'Atelier Rose', name: 'Pétale', color: '#B9B9B9' },
-    { brand: 'Jardin Vert', name: 'Figuier', color: '#8B8B8B' },
+    { brand: 'Maison Ambre', name: 'Nuit', color: '#C88A3F' },
+    { brand: 'Atelier Rose', name: 'Pétale', color: '#E6A3B4' },
+    { brand: 'Jardin Vert', name: 'Figuier', color: '#6FA35A' },
   ];
   return (
     <View style={[styles.intro, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 24 }]}>

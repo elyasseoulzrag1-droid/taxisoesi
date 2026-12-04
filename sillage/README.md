@@ -50,9 +50,10 @@ Nom provisoire, facile à changer dans `app.json`.
   notes signature, rythme (saisons, moments, sillage, tenue), maisons préférées, aperçu de l'étagère
   et prochain coup de cœur.
 
-Interface : noir et blanc uniquement, esprit maison de luxe (titres en petites capitales espacées,
-chiffres fins, boutons carrés noirs, panneaux noirs en arche), typographie Jost, des transitions
-douces entre les écrans et une réponse au toucher sur chaque bouton. Les calculs de recommandation
+Interface : palette chaude (ivoire, encre, champagne) avec les vraies couleurs des notes, des accords
+et des familles, esprit maison de luxe (titres en petites capitales espacées, chiffres fins), typographie
+Jost. Le layering a sa propre charte noir et blanc (panneau noir en arches). Transitions douces entre
+les écrans et réponse au toucher sur chaque bouton. Les calculs de recommandation
 passent après l'animation pour que l'app reste fluide.
 
 Tout est stocké sur le téléphone (pas de compte pour l'instant).
