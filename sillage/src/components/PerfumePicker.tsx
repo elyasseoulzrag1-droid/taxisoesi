@@ -45,16 +45,18 @@ export function PerfumePicker({
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={styles.screen}>
         <Header title={title} large={false} onClose={onClose} />
-        <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}>
-          <SearchField value={q} onChange={setQ} placeholder="Nom du parfum ou de la maison…" style={{ backgroundColor: colors.surface }} autoFocus />
+        <View style={{ paddingHorizontal: 20, paddingBottom: 10 }}>
+          <SearchField value={q} onChange={setQ} placeholder="Nom du parfum ou de la maison…" autoFocus />
         </View>
         <FlatList
           data={results}
           keyExtractor={(p) => String(p.id)}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 30 }}
-          ListHeaderComponent={!dq.trim() && mine.length > 0 ? <Text style={styles.label}>MES PARFUMS</Text> : undefined}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 30 }}
+          ListHeaderComponent={
+            !dq.trim() && mine.length > 0 ? <Text style={styles.label}>Mes parfums</Text> : undefined
+          }
           renderItem={({ item }) => (
             <PerfumeRow
               p={item}
@@ -78,6 +80,20 @@ export function PerfumePicker({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  label: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 2.2, color: colors.muted, marginTop: 8, marginBottom: 4 },
-  hint: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
+  label: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 14,
+    color: colors.inkSoft,
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  hint: {
+    fontFamily: fonts.sans,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.muted,
+    textAlign: 'center',
+    marginTop: 40,
+    paddingHorizontal: 20,
+  },
 });

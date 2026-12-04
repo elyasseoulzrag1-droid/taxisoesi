@@ -22,9 +22,13 @@ export default function NotesPicker() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Header title={list === 'favNotes' ? 'Notes favorites' : 'Notes à éviter'} large={false} onClose={() => router.back()} />
-      <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}>
-        <SearchField value={q} onChange={setQ} placeholder="Vanille, rose, oud…" style={{ backgroundColor: colors.surface }} autoFocus />
+      <Header
+        title={list === 'favNotes' ? 'Notes favorites' : 'Notes à éviter'}
+        large={false}
+        onClose={() => router.back()}
+      />
+      <View style={{ paddingHorizontal: 20, paddingBottom: 10 }}>
+        <SearchField value={q} onChange={setQ} placeholder="Vanille, rose, oud…" autoFocus />
       </View>
       <FlatList
         data={notes}
@@ -36,7 +40,10 @@ export default function NotesPicker() {
           const on = selected.includes(item.name);
           const inOther = other.includes(item.name);
           return (
-            <Pressable onPress={() => toggleNote(list, item.name)} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}>
+            <Pressable
+              onPress={() => toggleNote(list, item.name)}
+              style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}
+            >
               <View style={[styles.dot, { backgroundColor: item.color }]} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>{item.name}</Text>
@@ -45,7 +52,15 @@ export default function NotesPicker() {
                   {inOther ? (list === 'favNotes' ? ' · actuellement à éviter' : ' · actuellement favorite') : ''}
                 </Text>
               </View>
-              <View style={[styles.check, on && { backgroundColor: list === 'favNotes' ? colors.ink : colors.nopeStrong, borderColor: 'transparent' }]}>
+              <View
+                style={[
+                  styles.check,
+                  on && {
+                    backgroundColor: list === 'favNotes' ? colors.champagne : colors.nopeStrong,
+                    borderColor: 'transparent',
+                  },
+                ]}
+              >
                 {on && <Icon name="check" size={14} color={colors.white} strokeWidth={2} />}
               </View>
             </Pressable>
@@ -57,9 +72,24 @@ export default function NotesPicker() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
   dot: { width: 30, height: 30, borderRadius: 15, marginRight: 14 },
   name: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
   count: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted },
-  check: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: colors.faint, alignItems: 'center', justifyContent: 'center' },
+  check: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.faint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

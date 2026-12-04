@@ -9,7 +9,6 @@ import { affinityPct } from '../../lib/reco';
 import { useStore } from '../../lib/store';
 import { colors, fonts } from '../../lib/theme';
 import { plural } from '../../lib/text';
-import { pct } from '../../lib/util';
 
 type Sort = 'affinite' | 'recent' | 'az';
 const SORTS: { key: Sort; label: string }[] = [
@@ -61,7 +60,7 @@ export default function BrandScreen() {
         ListHeaderComponent={
           <View>
             <View style={styles.hero}>
-              <Monogram name={brand.name} size={96} dark />
+              <Monogram name={brand.name} size={96} />
               <Text style={styles.name}>{brand.name}</Text>
               <Text style={styles.meta}>
                 {plural(brand.count, 'parfum', 'parfums')}
@@ -71,7 +70,8 @@ export default function BrandScreen() {
                 label={followed ? 'Maison suivie' : 'Suivre cette maison'}
                 light={followed}
                 onPress={() => useStore.getState().toggleFollow(brand.name)}
-                style={[{ marginTop: 18, minWidth: 220 }, followed && { borderWidth: 1, borderColor: colors.ink }]}
+                icon={followed ? 'check' : 'plus'}
+                style={{ marginTop: 18, minWidth: 220 }}
               />
             </View>
             <View style={{ paddingVertical: 14 }}>
@@ -80,8 +80,8 @@ export default function BrandScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <View style={{ paddingHorizontal: 16 }}>
-            <PerfumeRow p={item} right={<Text style={styles.pct}>{pct(affinityPct(scores[item.id]))}</Text>} />
+          <View style={{ paddingHorizontal: 20 }}>
+            <PerfumeRow p={item} affinity={affinityPct(scores[item.id])} />
           </View>
         )}
       />
@@ -90,9 +90,27 @@ export default function BrandScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface },
-  hero: { alignItems: 'center', backgroundColor: colors.bg, paddingBottom: 26, paddingHorizontal: 24 },
-  name: { fontFamily: fonts.displayLight, fontSize: 30, color: colors.ink, marginTop: 14, textAlign: 'center' },
-  meta: { fontFamily: fonts.sans, fontSize: 13, letterSpacing: 0.8, color: colors.muted, marginTop: 4 },
-  pct: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 1, color: colors.muted, alignSelf: 'flex-start' },
+  screen: { flex: 1, backgroundColor: colors.bg },
+  hero: {
+    alignItems: 'center',
+    backgroundColor: colors.accentSoft,
+    borderRadius: 22,
+    marginHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 22,
+    paddingHorizontal: 24,
+  },
+  name: {
+    fontFamily: fonts.displayLight,
+    fontSize: 30,
+    color: colors.ink,
+    marginTop: 14,
+    textAlign: 'center',
+  },
+  meta: {
+    fontFamily: fonts.sans,
+    fontSize: 13.5,
+    color: colors.inkSoft,
+    marginTop: 4,
+  },
 });

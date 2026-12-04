@@ -5,8 +5,12 @@ import type { Season, Usage } from './db';
 
 export type Status = 'bof' | 'tester' | 'aime' | 'fetiche';
 
+export type ShelfSort = 'recent' | 'family' | 'house' | 'season';
+
 export interface Prefs {
   onboarded: boolean;
+  /** Prenom affiche dans le profil (facultatif). */
+  firstName: string;
   sex: 'F' | 'M' | null;
   age: number | null;
   /** Profil olfactif declare (8 axes, 0..1) */
@@ -40,11 +44,17 @@ interface State extends Prefs {
   followed: string[];
   swipes: number;
   lastAction: { key: string; prev: StatusEntry | null } | null;
+  /** Parfum signature choisi (cle), sinon le premier fetiche de la collection. */
+  signature: string | null;
+  /** Rangement de l'etagere. */
+  shelfSort: ShelfSort;
   hydrated: boolean;
 
   setPrefs: (p: Partial<Prefs>) => void;
   setStatus: (key: string, s: Status | null, fromSwipe?: boolean) => void;
   toggleOwned: (key: string) => void;
+  setSignature: (key: string | null) => void;
+  setShelfSort: (s: ShelfSort) => void;
   toggleFollow: (brand: string) => void;
   toggleNote: (list: 'favNotes' | 'avoidNotes', note: string) => void;
   undo: () => string | null;
@@ -56,6 +66,7 @@ export const DEFAULT_RADAR = [0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3];
 
 const defaultPrefs: Prefs = {
   onboarded: false,
+  firstName: '',
   sex: null,
   age: null,
   radar: DEFAULT_RADAR,
@@ -77,6 +88,8 @@ export const useStore = create<State>()(
       ...defaultPrefs,
       statuses: {},
       owned: {},
+      signature: null,
+      shelfSort: 'recent',
       followed: [],
       swipes: 0,
       lastAction: null,
@@ -100,8 +113,12 @@ export const useStore = create<State>()(
         const owned = { ...get().owned };
         if (owned[key]) delete owned[key];
         else owned[key] = Date.now();
-        set({ owned });
+        set({ owned, signature: get().signature === key && !owned[key] ? null : get().signature });
       },
+
+      setSignature: (key) => set({ signature: key }),
+
+      setShelfSort: (shelfSort) => set({ shelfSort }),
 
       toggleFollow: (brand) => {
         const f = get().followed;
@@ -125,9 +142,19 @@ export const useStore = create<State>()(
         return la.key;
       },
 
-      resetProfile: () => set({ ...defaultPrefs }),
+      resetProfile: () => set({ ...defaultPrefs, firstName: get().firstName }),
 
-      resetAll: () => set({ ...defaultPrefs, statuses: {}, owned: {}, followed: [], swipes: 0, lastAction: null }),
+      resetAll: () =>
+        set({
+          ...defaultPrefs,
+          statuses: {},
+          owned: {},
+          followed: [],
+          swipes: 0,
+          lastAction: null,
+          signature: null,
+          shelfSort: 'recent',
+        }),
     }),
     {
       name: 'sillage-v1',

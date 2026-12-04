@@ -3,7 +3,7 @@ import { SCENTS } from './scents';
 import type { Prefs, Status, StatusEntry } from './store';
 
 /** Entrees du moteur : preferences + avis + collection. */
-export interface RecoInput extends Prefs {
+export interface RecoInput extends Omit<Prefs, 'firstName'> {
   statuses: Record<string, StatusEntry>;
   owned: Record<string, number>;
 }
@@ -182,6 +182,13 @@ const MAINSTREAM = new Set([
 export function affinityPct(raw: number): number {
   const x = Math.max(0, Math.min(1, raw));
   return Math.round(20 + 79 * Math.pow(x, 1.6));
+}
+
+/** Ecarte brumes, soins et bougies des suggestions mises en avant. */
+const NOT_PERFUME =
+  /hair|body|lotion|d[eé]odorant|shower|gel|savon|soap|candle|bougie|cr[eè]me|cream|after ?shave|balm|baume/i;
+export function isWearable(p: Perfume): boolean {
+  return p.conc !== 'BRUME' && !NOT_PERFUME.test(p.name);
 }
 
 export function ranked(db: Db, scores: Float32Array, profile: Profile, limit = 300, filter?: (p: Perfume) => boolean): number[] {

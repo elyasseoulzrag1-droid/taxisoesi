@@ -7,14 +7,15 @@ Nom provisoire, facile à changer dans `app.json`.
 
 ## Ce que fait l'app
 
-- **Questionnaire d'accueil** : type de parfums portés, âge, parfums fétiches, « pourquoi en changer ? »,
+- **Questionnaire d'accueil** : prénom (facultatif), type de parfums portés, âge, parfums fétiches, « pourquoi en changer ? »,
   16 cartes d'odeurs à swiper (bord de mer, forêt d'automne, jasmin, cuir…), radar olfactif modifiable
   au doigt, notes favorites et à éviter, saison, moment, critères spéciaux.
 - **Découvrir** : paquet de cartes à swiper. Droite : j'aime. Gauche : bof. Haut : à tester.
   Boutons pour annuler, mettre en fétiche, et un mode « Sortir de ma zone » qui propose
   volontairement l'inverse de vos goûts.
-- **Sélection** : tous les parfums classés par affinité (en %), filtrables par famille ou par maisons suivies.
-- **Rechercher** : 40 592 parfums et 1 758 maisons, recherche sans accents ni majuscules,
+- **Pour moi** : votre meilleure piste mise en avant, puis tous les parfums classés par affinité (en %),
+  filtrables par famille ou par maisons suivies.
+- **Explorer** : 40 592 parfums et 1 758 maisons, recherche sans accents ni majuscules,
   et les outils (dupes, comparateur, sommelier, layering).
 - **Fiche parfum** : note et nombre d'avis Fragrantica, accords principaux, pyramide tête, cœur et fond,
   le nez, radar « profil d'odeurs », famille olfactive, saison, moment, sillage, tenue, prix estimé,
@@ -28,11 +29,21 @@ Nom provisoire, facile à changer dans `app.json`.
   Tout est calculé sur le téléphone, sans serveur ni clé d'API.
 - **Layering** : les meilleures associations entre vos parfums (ordre de vaporisation, notes qui font
   le lien, résultat attendu), ou autour d'un parfum précis.
-- **Dressing olfactif** : statistiques de la collection (familles, saisons, moments, accords signature,
+- **Analyse du dressing** : statistiques de la collection (familles, saisons, moments, accords signature,
   valeur estimée) et ce qui manque, avec des suggestions pour compléter.
 - **Page maison** : tous ses parfums triés par affinité, date ou nom, bouton « Suivre ».
-- **Bibliothèque** : Ma collection (avec accès au dressing), À tester, J'aime, Fétiches, Bof.
-- **Profil** : radar de votre profil, analyse en texte, notes à explorer, préférences complètes.
+- **Collection** : vos flacons posés sur une étagère virtuelle en bois, rangés par date, famille, maison
+  ou saison. Un appui long sur un flacon ouvre ses actions (parfum signature, fétiche, dupe, retirer).
+  Onglets Fétiches, J'aime, À tester et Bof.
+- **Profil** : un vrai portrait personnel. Prénom, niveau (Éveil, Curiosité, Passion, Expertise,
+  Virtuosité), portrait olfactif (« La Forêt intérieure », « Le Cocon gourmand »…), ADN olfactif en
+  pourcentages, carte des envies (ce que vos avis révèlent face à vos réponses), parfum signature,
+  notes signature, rythme (saisons, moments, sillage, tenue), maisons préférées, aperçu de l'étagère
+  et prochain coup de cœur.
+
+Interface : une seule palette chaude (ivoire, encre, champagne), des cartes arrondies, des transitions
+douces entre les écrans et une réponse au toucher sur chaque bouton. Les calculs de recommandation
+passent après l'animation pour que l'app reste fluide.
 
 Tout est stocké sur le téléphone (pas de compte pour l'instant).
 
@@ -181,7 +192,7 @@ Le code est dans `src/lib/reco.ts`. Les accords Fragrantica comptent fortement d
 
 ```
 src/app/           écrans (Expo Router)
-  (tabs)/          Bibliothèque, Rechercher, Découvrir, Sélection, Profil
+  (tabs)/          Collection, Explorer, Découvrir, Pour moi, Profil
   parfum/[id].tsx  fiche parfum
   marque/[id].tsx  page maison
   onboarding.tsx   questionnaire d'accueil
@@ -192,9 +203,10 @@ src/app/           écrans (Expo Router)
   comparer.tsx     comparateur de deux parfums
   sommelier.tsx    demande en langage courant
   layering.tsx     associations de parfums
-  dressing.tsx     statistiques de la collection
-src/components/    radar, photo ou flacon illustré, cartes à swiper, illustrations d'odeurs, interface
-src/lib/           base de parfums, moteur de recommandation, stockage
+  dressing.tsx     analyse de la collection
+src/components/    étagère, radar, photo ou flacon illustré, cartes à swiper, feuille d'actions,
+                   animations, illustrations d'odeurs, interface
+src/lib/           base de parfums, moteur de recommandation, portrait du profil, stockage
 scripts/           construction de la base, association des photos, icône, version artefact
 ```
 

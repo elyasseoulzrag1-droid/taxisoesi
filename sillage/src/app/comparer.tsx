@@ -9,12 +9,20 @@ import { arcPath, GENDER_LABEL, Header, SectionTitle } from '../components/ui';
 import { compare, simPct } from '../lib/compare';
 import { getDb, type Perfume, traitsOf } from '../lib/db';
 import { savingOf, TIER_LABEL, TIER_PRICE, TIER_RANGE, tierOf } from '../lib/prices';
-import { colors, fonts, tint } from '../lib/theme';
+import { colors, fonts, gutter, radius, softShadow, tint } from '../lib/theme';
 
 type Slot = 'a' | 'b';
 
-const SEASON: Record<string, string> = { froides: 'Saisons froides', chaudes: 'Saisons chaudes', toutes: 'Toutes saisons' };
-const USAGE: Record<string, string> = { bureau: 'Journée', sortir: 'Soirée', tous: 'Tous moments' };
+const SEASON: Record<string, string> = {
+  froides: 'Saisons froides',
+  chaudes: 'Saisons chaudes',
+  toutes: 'Toutes saisons',
+};
+const USAGE: Record<string, string> = {
+  bureau: 'Journée',
+  sortir: 'Soirée',
+  tous: 'Tous moments',
+};
 
 function level(x: number): string {
   if (x >= 0.82) return 'Jumeaux olfactifs';
@@ -55,8 +63,8 @@ export default function CompareScreen() {
 
         {!cmp || !a || !b ? (
           <Text style={styles.intro}>
-            Choisissez deux parfums pour mesurer leur ressemblance : notes, accords, évolution sur la peau, tenue et sillage. Pratique pour
-            vérifier un dupe avant d’acheter.
+            Choisissez deux parfums pour mesurer leur ressemblance : notes, accords, évolution sur la peau, tenue et
+            sillage. Pratique pour vérifier un dupe avant d’acheter.
           </Text>
         ) : (
           <Result a={a} b={b} cmp={cmp} />
@@ -83,21 +91,24 @@ function Side({ p, onPick }: { p: Perfume | null; onPick: () => void }) {
         <View style={[styles.sideArt, styles.sideEmpty]}>
           <Icon name="plus" size={30} color={colors.muted} />
         </View>
-        <Text style={styles.sideHint}>CHOISIR</Text>
+        <Text style={styles.sideHint}>Choisir</Text>
       </Pressable>
     );
   }
   const tier = tierOf(p);
   return (
     <View style={styles.side}>
-      <Pressable style={[styles.sideArt, { backgroundColor: artBg(p, 0.84) }]} onPress={() => router.push(`/parfum/${p.id}`)}>
+      <Pressable
+        style={[styles.sideArt, { backgroundColor: artBg(p, 0.84) }]}
+        onPress={() => router.push(`/parfum/${p.id}`)}
+      >
         <PerfumeArt perfume={p} size={120} photoSize={152} />
       </Pressable>
       <Text style={styles.sideName} numberOfLines={2}>
         {p.name}
       </Text>
       <Text style={styles.sideBrand} numberOfLines={1}>
-        {p.brand.toUpperCase()}
+        {p.brand}
       </Text>
       <Text style={styles.sidePrice}>{tier ? TIER_LABEL[tier] : 'Prix inconnu'}</Text>
       <Pressable onPress={onPick} hitSlop={8}>
@@ -132,7 +143,11 @@ function Result({ a, b, cmp }: { a: Perfume; b: Perfume; cmp: ReturnType<typeof 
   const rows: { label: string; a: string; b: string }[] = [
     { label: 'Famille', a: a.family ?? '?', b: b.family ?? '?' },
     { label: 'Genre', a: GENDER_LABEL[a.gender], b: GENDER_LABEL[b.gender] },
-    { label: 'Année', a: a.year ? String(a.year) : '?', b: b.year ? String(b.year) : '?' },
+    {
+      label: 'Année',
+      a: a.year ? String(a.year) : '?',
+      b: b.year ? String(b.year) : '?',
+    },
     { label: 'Tenue estimée', a: word(ta.longevity), b: word(tb.longevity) },
     { label: 'Sillage estimé', a: power(ta.sillage), b: power(tb.sillage) },
     { label: 'Saison', a: SEASON[ta.season], b: SEASON[tb.season] },
@@ -143,19 +158,30 @@ function Result({ a, b, cmp }: { a: Perfume; b: Perfume; cmp: ReturnType<typeof 
       b: b.frag?.votes ? `${b.frag.rating.toFixed(1).replace('.', ',')} / 5` : '?',
     },
     { label: 'Prix estimé', a: priceText(a), b: priceText(b) },
-    { label: 'Nez', a: a.frag?.perfumers.join(', ') || '?', b: b.frag?.perfumers.join(', ') || '?' },
+    {
+      label: 'Nez',
+      a: a.frag?.perfumers.join(', ') || '?',
+      b: b.frag?.perfumers.join(', ') || '?',
+    },
   ];
 
   return (
     <View>
       <View style={styles.scoreBox}>
-        <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-            <Circle cx={size / 2} cy={size / 2} r={r} stroke="#E6E5E2" strokeWidth={6} fill="none" />
+            <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.surfaceAlt} strokeWidth={6} fill="none" />
             {total > 0 && (
               <Path
                 d={arcPath(size / 2, size / 2, r, -90, -90 + 359.9 * (total / 100))}
-                stroke={colors.ink}
+                stroke={colors.champagne}
                 strokeWidth={6}
                 fill="none"
                 strokeLinecap="round"
@@ -163,7 +189,7 @@ function Result({ a, b, cmp }: { a: Perfume; b: Perfume; cmp: ReturnType<typeof 
             )}
           </Svg>
           <Text style={styles.scoreValue}>{total}&#8239;%</Text>
-          <Text style={styles.scoreCaps}>RESSEMBLANCE</Text>
+          <Text style={styles.scoreCaps}>de ressemblance</Text>
         </View>
         <Text style={styles.level}>{level(cmp.total)}</Text>
       </View>
@@ -186,13 +212,14 @@ function Result({ a, b, cmp }: { a: Perfume; b: Perfume; cmp: ReturnType<typeof 
       {saving && cheap && pricey ? (
         <View style={[styles.card, styles.saveCard]}>
           <View style={styles.saveHead}>
-            <Icon name="euro" size={22} color={colors.likeStrong} />
+            <Icon name="euro" size={20} color={colors.likeStrong} />
             <Text style={styles.saveTitle}>Économie potentielle</Text>
           </View>
           <Text style={styles.saveValue}>≈ {saving}&#8239;€</Text>
           <Text style={styles.saveText}>
-            {cheap.name} ({cheap.brand}) coûte environ {TIER_PRICE[tierOf(cheap)!]} € contre {TIER_PRICE[tierOf(pricey)!]} € pour {pricey.name}.
-            Prix indicatifs pour 100 ml, estimés selon la gamme de la maison.
+            {cheap.name} ({cheap.brand}) coûte environ {TIER_PRICE[tierOf(cheap)!]} € contre{' '}
+            {TIER_PRICE[tierOf(pricey)!]} € pour {pricey.name}. Prix indicatifs pour 100 ml, estimés selon la gamme de
+            la maison.
           </Text>
         </View>
       ) : null}
@@ -235,13 +262,15 @@ function Result({ a, b, cmp }: { a: Perfume; b: Perfume; cmp: ReturnType<typeof 
 
       <View style={styles.block}>
         <SectionTitle>En détail</SectionTitle>
-        {rows.map((r2) => (
-          <View key={r2.label} style={styles.tableRow}>
-            <Text style={styles.cell}>{r2.a}</Text>
-            <Text style={styles.cellLabel}>{r2.label.toUpperCase()}</Text>
-            <Text style={[styles.cell, { textAlign: 'right' }]}>{r2.b}</Text>
-          </View>
-        ))}
+        <View style={styles.table}>
+          {rows.map((r2) => (
+            <View key={r2.label} style={styles.tableRow}>
+              <Text style={styles.cell}>{r2.a}</Text>
+              <Text style={styles.cellLabel}>{r2.label}</Text>
+              <Text style={[styles.cell, { textAlign: 'right' }]}>{r2.b}</Text>
+            </View>
+          ))}
+        </View>
       </View>
 
       <Pressable style={styles.dupeLink} onPress={() => router.push(`/dupes?id=${a.id}` as never)}>
@@ -259,46 +288,205 @@ function priceText(p: Perfume): string {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  pair: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 12, paddingTop: 10 },
+  pair: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingHorizontal: 12,
+    paddingTop: 10,
+  },
   side: { flex: 1, alignItems: 'center' },
-  sideArt: { width: '100%', height: 170, alignItems: 'center', justifyContent: 'center' },
-  sideEmpty: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderStyle: 'dashed' },
-  sideHint: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 2, color: colors.muted, marginTop: 10 },
-  sideName: { fontFamily: fonts.display, fontSize: 18, lineHeight: 21, color: colors.ink, textAlign: 'center', marginTop: 10 },
-  sideBrand: { fontFamily: fonts.sans, fontSize: 11, letterSpacing: 1.4, color: '#7A7A7A', marginTop: 3, textAlign: 'center' },
-  sidePrice: { fontFamily: fonts.sansMedium, fontSize: 12, color: colors.inkSoft, marginTop: 6 },
-  sideChange: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.muted, textDecorationLine: 'underline', marginTop: 6 },
-  vs: { width: 34, height: 170, alignItems: 'center', justifyContent: 'center' },
+  sideArt: {
+    width: '100%',
+    height: 170,
+    borderRadius: radius.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  sideEmpty: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderStyle: 'dashed',
+  },
+  sideHint: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 14,
+    color: colors.champagne,
+    marginTop: 10,
+  },
+  sideName: {
+    fontFamily: fonts.display,
+    fontSize: 18,
+    lineHeight: 21,
+    color: colors.ink,
+    textAlign: 'center',
+    marginTop: 10,
+  },
+  sideBrand: {
+    fontFamily: fonts.sans,
+    fontSize: 12.5,
+    color: colors.muted,
+    marginTop: 3,
+    textAlign: 'center',
+  },
+  sidePrice: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 12,
+    color: colors.inkSoft,
+    marginTop: 6,
+  },
+  sideChange: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    color: colors.champagne,
+    marginTop: 6,
+  },
+  vs: {
+    width: 34,
+    height: 170,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   vsText: { fontFamily: fonts.display, fontSize: 16, color: colors.muted },
-  intro: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 23, color: colors.muted, textAlign: 'center', paddingHorizontal: 28, marginTop: 30 },
+  intro: {
+    fontFamily: fonts.sans,
+    fontSize: 15,
+    lineHeight: 23,
+    color: colors.muted,
+    textAlign: 'center',
+    paddingHorizontal: 28,
+    marginTop: 30,
+  },
   scoreBox: { alignItems: 'center', marginTop: 26 },
-  scoreValue: { fontFamily: fonts.displayLight, fontSize: 38, color: colors.ink, lineHeight: 45 },
-  scoreCaps: { fontFamily: fonts.sansMedium, fontSize: 10.5, letterSpacing: 2, color: colors.muted },
-  level: { fontFamily: fonts.display, fontSize: 21, color: colors.ink, marginTop: 8 },
-  card: { backgroundColor: colors.surface, marginHorizontal: 16, marginTop: 22, padding: 18 },
-  barHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
+  scoreValue: {
+    fontFamily: fonts.displayLight,
+    fontSize: 38,
+    color: colors.ink,
+    lineHeight: 45,
+  },
+  scoreCaps: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.muted },
+  level: {
+    fontFamily: fonts.display,
+    fontSize: 21,
+    color: colors.ink,
+    marginTop: 8,
+  },
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: radius.card,
+    marginHorizontal: gutter,
+    marginTop: 22,
+    padding: 18,
+    ...softShadow,
+  },
+  barHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
   barLabel: { fontFamily: fonts.sans, fontSize: 14.5, color: colors.ink },
   barValue: { fontFamily: fonts.sansMedium, fontSize: 14.5, color: colors.ink },
-  track: { height: 6, backgroundColor: colors.white },
-  fill: { height: 6, backgroundColor: colors.ink },
-  small: { fontFamily: fonts.sans, fontSize: 12, lineHeight: 17, color: colors.muted },
-  saveCard: { backgroundColor: tint(colors.likeStrong, 0.9) },
+  track: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+  },
+  fill: { height: 6, borderRadius: 3, backgroundColor: colors.champagne },
+  small: {
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.muted,
+  },
+  saveCard: {
+    backgroundColor: tint(colors.likeStrong, 0.9),
+    shadowOpacity: 0,
+    boxShadow: 'none',
+  } as object,
   saveHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  saveTitle: { fontFamily: fonts.sansMedium, fontSize: 13, letterSpacing: 1.6, color: colors.likeStrong, textTransform: 'uppercase' },
-  saveValue: { fontFamily: fonts.displayLight, fontSize: 33, color: colors.ink, marginTop: 4 },
-  saveText: { fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 20, color: colors.inkSoft, marginTop: 4 },
-  block: { paddingHorizontal: 20, paddingTop: 32 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  saveTitle: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 14,
+    color: colors.likeStrong,
+  },
+  saveValue: {
+    fontFamily: fonts.displayLight,
+    fontSize: 33,
+    color: colors.ink,
+    marginTop: 4,
+  },
+  saveText: {
+    fontFamily: fonts.sans,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: colors.inkSoft,
+    marginTop: 4,
+  },
+  block: { paddingHorizontal: gutter, paddingTop: 32 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
   dot: { width: 10, height: 10, borderRadius: 5 },
   chipText: { fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
   twoCols: { flexDirection: 'row', gap: 14 },
-  accord: { borderLeftWidth: 4, paddingVertical: 7, paddingHorizontal: 10, backgroundColor: colors.surface, marginBottom: 6 },
-  accordBoth: { backgroundColor: colors.surfaceAlt },
+  accord: {
+    borderLeftWidth: 4,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    backgroundColor: colors.card,
+    borderRadius: 8,
+    marginBottom: 6,
+  },
+  accordBoth: { backgroundColor: colors.accentSoft },
   accordText: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.ink },
-  tableRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, paddingVertical: 11 },
+  table: {
+    backgroundColor: colors.card,
+    borderRadius: radius.card,
+    paddingHorizontal: 14,
+    ...softShadow,
+  },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+    paddingVertical: 11,
+  },
   cell: { flex: 1, fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
-  cellLabel: { width: 112, textAlign: 'center', fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 1.3, color: colors.muted },
-  dupeLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 28, marginHorizontal: 20, borderWidth: 1, borderColor: colors.ink, paddingVertical: 14 },
-  dupeLinkText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.ink },
+  cellLabel: {
+    width: 108,
+    textAlign: 'center',
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    color: colors.muted,
+  },
+  dupeLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 28,
+    marginHorizontal: gutter,
+    backgroundColor: colors.card,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingVertical: 14,
+  },
+  dupeLinkText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 14,
+    color: colors.ink,
+  },
 });

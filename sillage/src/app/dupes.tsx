@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FadeIn, Tap } from '../components/motion';
 import { artBg, PerfumeArt } from '../components/PerfumeArt';
 import { Icon } from '../components/Icon';
 import { PerfumePicker } from '../components/PerfumePicker';
@@ -8,7 +9,7 @@ import { Chips, Header, PrimaryButton } from '../components/ui';
 import { type Dupe, type DupeMode, findDupes, simPct } from '../lib/compare';
 import { getDb, type Perfume } from '../lib/db';
 import { TIER_LABEL, TIER_RANGE, tierOf } from '../lib/prices';
-import { colors, fonts, tint } from '../lib/theme';
+import { colors, fonts, gutter, radius, softShadow, tint } from '../lib/theme';
 
 const MODES: { key: DupeMode; label: string }[] = [
   { key: 'moinsCher', label: 'Moins chers' },
@@ -54,7 +55,15 @@ export default function DupesScreen() {
             ) : null}
           </View>
         }
-        renderItem={({ item }) => <DupeRow d={item} original={p!} />}
+        renderItem={({ item, index }) =>
+          index < 6 ? (
+            <FadeIn delay={index * 45}>
+              <DupeRow d={item} original={p!} />
+            </FadeIn>
+          ) : (
+            <DupeRow d={item} original={p!} />
+          )
+        }
         ListEmptyComponent={
           p ? (
             <Text style={styles.empty}>
@@ -88,31 +97,35 @@ function Hero({ p, onChange }: { p: Perfume | null; onChange: () => void }) {
         <Icon name="dupe" size={34} color={colors.champagne} />
         <Text style={styles.heroTitle}>Trouvez votre dupe</Text>
         <Text style={styles.heroText}>
-          Une alternative moins chère, plus tenace ou simplement très proche d’un parfum que vous aimez. La ressemblance est calculée sur les
-          notes, les accords, l’évolution sur la peau, la tenue et le sillage.
+          Une alternative moins chère, plus tenace ou simplement très proche d’un parfum que vous aimez. La ressemblance
+          est calculée sur les notes, les accords, l’évolution sur la peau, la tenue et le sillage.
         </Text>
-        <PrimaryButton label="Choisir un parfum" light onPress={onChange} style={{ marginTop: 22, alignSelf: 'stretch' }} />
+        <PrimaryButton label="Choisir un parfum" onPress={onChange} style={{ marginTop: 22, alignSelf: 'stretch' }} />
       </View>
     );
   }
   const tier = tierOf(p);
   return (
     <View style={[styles.hero, styles.heroRow]}>
-      <Pressable style={[styles.heroArt, { backgroundColor: artBg(p, 0.8) }]} onPress={() => router.push(`/parfum/${p.id}`)}>
+      <Tap
+        style={[styles.heroArt, { backgroundColor: artBg(p, 0.8) }]}
+        onPress={() => router.push(`/parfum/${p.id}`)}
+        scaleTo={0.95}
+      >
         <PerfumeArt perfume={p} size={92} photoSize={112} />
-      </Pressable>
+      </Tap>
       <View style={{ flex: 1, marginLeft: 16 }}>
-        <Text style={styles.heroCaps}>VOTRE PARFUM</Text>
+        <Text style={styles.heroCaps}>Votre parfum</Text>
         <Text style={styles.heroName} numberOfLines={2}>
           {p.name}
         </Text>
         <Text style={styles.heroBrand} numberOfLines={1}>
-          {p.brand.toUpperCase()}
+          {p.brand}
         </Text>
         <Text style={styles.heroPrice}>{tier ? `${TIER_LABEL[tier]} · ${TIER_RANGE[tier]}` : 'Prix inconnu'}</Text>
-        <Pressable onPress={onChange} style={styles.change} hitSlop={8}>
-          <Text style={styles.changeText}>CHANGER</Text>
-        </Pressable>
+        <Tap onPress={onChange} style={styles.change} hitSlop={8} scaleTo={0.94}>
+          <Text style={styles.changeText}>Changer</Text>
+        </Tap>
       </View>
     </View>
   );
@@ -124,8 +137,9 @@ function DupeRow({ d, original }: { d: Dupe; original: Perfume }) {
   const tier = tierOf(q);
   const value = simPct(d.cmp.total);
   return (
-    <Pressable
-      style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}
+    <Tap
+      style={styles.row}
+      scaleTo={0.98}
       onPress={() => router.push(`/comparer?a=${original.id}&b=${q.id}` as never)}
       accessibilityLabel={`${q.name}, ${value} % de ressemblance`}
     >
@@ -137,7 +151,7 @@ function DupeRow({ d, original }: { d: Dupe; original: Perfume }) {
           {q.name}
         </Text>
         <Text style={styles.rowBrand} numberOfLines={1}>
-          {q.brand.toUpperCase()}
+          {q.brand}
         </Text>
         <View style={styles.simLine}>
           <Text style={styles.simValue}>{value}&#8239;%</Text>
@@ -157,37 +171,157 @@ function DupeRow({ d, original }: { d: Dupe; original: Perfume }) {
           ) : null}
         </View>
       </View>
-      <Icon name="chevron" size={18} color={colors.faint} />
-    </Pressable>
+      <Icon name="chevron" size={16} color={colors.faint} strokeWidth={1.8} />
+    </Tap>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface },
-  hero: { backgroundColor: colors.dark, padding: 22, alignItems: 'center' },
-  heroRow: { flexDirection: 'row', alignItems: 'center' },
-  heroTitle: { fontFamily: fonts.displayLight, fontSize: 26, color: colors.white, marginTop: 10 },
-  heroText: { fontFamily: fonts.sans, fontSize: 14.5, lineHeight: 22, color: '#CFCFCF', textAlign: 'center', marginTop: 8 },
-  heroArt: { width: 104, height: 124, alignItems: 'center', justifyContent: 'center' },
-  heroCaps: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2, color: colors.champagne },
-  heroName: { fontFamily: fonts.display, fontSize: 21, lineHeight: 25, color: colors.white, marginTop: 4 },
-  heroBrand: { fontFamily: fonts.sans, fontSize: 12, letterSpacing: 1.6, color: '#BDBDBD', marginTop: 4 },
-  heroPrice: { fontFamily: fonts.sans, fontSize: 13, color: '#E4E4E4', marginTop: 8 },
-  change: { alignSelf: 'flex-start', borderWidth: 1, borderColor: '#8A8A8A', paddingHorizontal: 12, paddingVertical: 6, marginTop: 10 },
-  changeText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 1.6, color: colors.white },
-  hint: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.muted, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 6 },
-  empty: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center', paddingHorizontal: 28, marginTop: 30 },
-  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, marginHorizontal: 16, marginTop: 10, padding: 12 },
-  rowArt: { width: 88, height: 112, alignItems: 'center', justifyContent: 'center' },
-  rowName: { fontFamily: fonts.display, fontSize: 18, lineHeight: 21, color: colors.ink },
-  rowBrand: { fontFamily: fonts.sans, fontSize: 11.5, letterSpacing: 1.4, color: '#7A7A7A', marginTop: 3 },
-  simLine: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 8 },
+  screen: { flex: 1, backgroundColor: colors.bg },
+  hero: {
+    backgroundColor: colors.accentSoft,
+    borderRadius: radius.card,
+    marginHorizontal: gutter,
+    marginTop: 4,
+    padding: 20,
+    alignItems: 'center',
+  },
+  heroRow: { flexDirection: 'row', alignItems: 'center', padding: 14 },
+  heroTitle: {
+    fontFamily: fonts.displayLight,
+    fontSize: 27,
+    color: colors.ink,
+    marginTop: 10,
+  },
+  heroText: {
+    fontFamily: fonts.sans,
+    fontSize: 14.5,
+    lineHeight: 22,
+    color: colors.inkSoft,
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  heroArt: {
+    width: 104,
+    height: 124,
+    borderRadius: radius.tile,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  heroCaps: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 1.4,
+    color: colors.champagne,
+    textTransform: 'uppercase',
+  },
+  heroName: {
+    fontFamily: fonts.display,
+    fontSize: 21,
+    lineHeight: 25,
+    color: colors.ink,
+    marginTop: 4,
+  },
+  heroBrand: {
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    color: colors.muted,
+    marginTop: 3,
+  },
+  heroPrice: {
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    color: colors.inkSoft,
+    marginTop: 6,
+  },
+  change: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.card,
+    borderRadius: radius.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    marginTop: 10,
+  },
+  changeText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.ink },
+  hint: {
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.muted,
+    paddingHorizontal: gutter,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  empty: {
+    fontFamily: fonts.sans,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.muted,
+    textAlign: 'center',
+    paddingHorizontal: 28,
+    marginTop: 30,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radius.card,
+    marginHorizontal: gutter,
+    marginTop: 10,
+    padding: 10,
+    ...softShadow,
+  },
+  rowArt: {
+    width: 88,
+    height: 112,
+    borderRadius: radius.tile,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  rowName: {
+    fontFamily: fonts.display,
+    fontSize: 18,
+    lineHeight: 22,
+    color: colors.ink,
+  },
+  rowBrand: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11.5,
+    letterSpacing: 1.1,
+    color: colors.muted,
+    marginTop: 3,
+    textTransform: 'uppercase',
+  },
+  simLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+    marginTop: 8,
+  },
   simValue: { fontFamily: fonts.sansMedium, fontSize: 17, color: colors.ink },
   simLabel: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.muted },
-  track: { height: 3, backgroundColor: colors.surfaceAlt, marginTop: 5, marginRight: 8 },
-  fill: { height: 3, backgroundColor: colors.ink },
+  track: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.surface,
+    marginTop: 5,
+    marginRight: 8,
+    overflow: 'hidden',
+  },
+  fill: { height: 4, borderRadius: 2, backgroundColor: colors.champagne },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  tag: { backgroundColor: '#EFEFEF', paddingHorizontal: 8, paddingVertical: 4 },
+  tag: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
   saveTag: { backgroundColor: tint(colors.likeStrong, 0.86) },
-  tagText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 0.4, color: '#6A6A6A' },
+  tagText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11.5,
+    color: colors.inkSoft,
+  },
 });

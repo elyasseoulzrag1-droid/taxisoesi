@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { getDb } from './db';
 import { buildProfile, type Profile, type RecoInput, scoreAll } from './reco';
@@ -57,5 +57,7 @@ export function useReco(): { profile: Profile; scores: Float32Array } {
   const [frozen, setFrozen] = useState(input);
   if (focused && frozen !== input) setFrozen(input);
   const current = focused ? input : frozen;
-  return useMemo(() => computeReco(current), [current]);
+  // Le recalcul (quelques milliers de parfums) passe apres la reponse visuelle au toucher.
+  const deferred = useDeferredValue(current);
+  return useMemo(() => computeReco(deferred), [deferred]);
 }

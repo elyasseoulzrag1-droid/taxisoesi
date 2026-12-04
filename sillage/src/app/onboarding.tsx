@@ -1,21 +1,22 @@
 import { router } from 'expo-router';
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bottle } from '../components/Bottle';
 import { Icon } from '../components/Icon';
+import { FadeIn, Tap } from '../components/motion';
 import { NoteChip } from '../components/NoteChip';
 import { OptionRow, OptionTiles, ToggleRow } from '../components/Option';
 import { Radar } from '../components/Radar';
 import { SceneArt } from '../components/SceneArt';
 import { SearchField } from '../components/SearchField';
 import { SwipeDeck, type SwipeDeckHandle, type SwipeDir } from '../components/SwipeDeck';
-import { PerfumeRow, PrimaryButton } from '../components/ui';
+import { PerfumeRow, PrimaryButton, RoundIcon } from '../components/ui';
 import { findNote, getDb, type Season, search, type Usage } from '../lib/db';
 import { radarFromAnswers } from '../lib/reco';
 import { type Scent, SCENTS } from '../lib/scents';
 import { type Prefs, useStore } from '../lib/store';
-import { colors, fonts } from '../lib/theme';
+import { colors, fonts, radius, shadow, softShadow } from '../lib/theme';
 import { haptic } from '../lib/util';
 
 type Step = 'intro' | 'about' | 'fetiches' | 'pourquoi' | 'odeurs' | 'profil' | 'criteres';
@@ -28,7 +29,26 @@ const AGES = [
   { v: 60, label: '55 ans et plus' },
 ];
 
-const POPULAR_NOTES = ['Vanille', 'Rose', 'Jasmin', 'Bergamote', 'Patchouli', 'Musc', 'Oud', 'Ambre', 'Iris', 'Fève tonka', 'Cuir', 'Vétiver', 'Santal', 'Encens', 'Tubéreuse', 'Lavande', 'Poivre rose', 'Café'];
+const POPULAR_NOTES = [
+  'Vanille',
+  'Rose',
+  'Jasmin',
+  'Bergamote',
+  'Patchouli',
+  'Musc',
+  'Oud',
+  'Ambre',
+  'Iris',
+  'Fève tonka',
+  'Cuir',
+  'Vétiver',
+  'Santal',
+  'Encens',
+  'Tubéreuse',
+  'Lavande',
+  'Poivre rose',
+  'Café',
+];
 
 export default function Onboarding() {
   const db = getDb();
@@ -36,6 +56,7 @@ export default function Onboarding() {
   const initial = useStore.getState();
 
   const [stepIdx, setStepIdx] = useState(0);
+  const [firstName, setFirstName] = useState(initial.firstName);
   const [sex, setSex] = useState<Prefs['sex']>(initial.sex);
   const [age, setAge] = useState<number | null>(initial.age);
   const [fetiches, setFetiches] = useState<number[]>(() =>
@@ -55,7 +76,15 @@ export default function Onboarding() {
   const [allDay, setAllDay] = useState(initial.allDay);
 
   const steps: Step[] = useMemo(
-    () => ['intro', 'about', 'fetiches', ...(fetiches.length ? (['pourquoi'] as Step[]) : []), 'odeurs', 'profil', 'criteres'],
+    () => [
+      'intro',
+      'about',
+      'fetiches',
+      ...(fetiches.length ? (['pourquoi'] as Step[]) : []),
+      'odeurs',
+      'profil',
+      'criteres',
+    ],
     [fetiches.length],
   );
   const step = steps[Math.min(stepIdx, steps.length - 1)];
@@ -70,10 +99,12 @@ export default function Onboarding() {
   const finish = () => {
     const st = useStore.getState();
     const keep = new Set(fetiches.map((id) => db.perfumes[id].key));
-    for (const [key, e] of Object.entries(st.statuses)) if (e.s === 'fetiche' && !keep.has(key)) st.setStatus(key, null);
+    for (const [key, e] of Object.entries(st.statuses))
+      if (e.s === 'fetiche' && !keep.has(key)) st.setStatus(key, null);
     for (const key of keep) if (useStore.getState().statuses[key]?.s !== 'fetiche') st.setStatus(key, 'fetiche');
     st.setPrefs({
       onboarded: true,
+      firstName: firstName.trim().slice(0, 24),
       sex,
       age,
       radar,
@@ -99,9 +130,7 @@ export default function Onboarding() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
       <View style={styles.topBar}>
-        <Pressable onPress={prev} hitSlop={12} accessibilityLabel="Retour" style={{ width: 40 }}>
-          <Icon name="back" size={24} />
-        </Pressable>
+        <RoundIcon icon="back" onPress={prev} label="Retour" size={38} />
         <View style={styles.progress}>
           <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
         </View>
@@ -114,86 +143,146 @@ export default function Onboarding() {
         <ScentStep likes={likes} dislikes={dislikes} setLikes={setLikes} setDislikes={setDislikes} onDone={next} />
       ) : (
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          {step === 'about' && (
-            <>
-              <Title title="À propos de vous" sub="Pour mieux cibler nos suggestions." />
-              <Label>Vous portez plutôt des parfums</Label>
-              <OptionTiles
-                options={[
-                  { key: 'F' as const, icon: 'female', label: 'Féminins' },
-                  { key: 'M' as const, icon: 'male', label: 'Masculins' },
-                  { key: null, icon: 'unisex', label: 'Peu importe' },
-                ]}
-                value={sex}
-                onChange={setSex}
-              />
-              <Label style={{ marginTop: 28 }}>Votre âge</Label>
-              <View style={styles.wrap}>
-                {AGES.map((a) => (
-                  <Pressable key={a.v} onPress={() => setAge(a.v)} style={[styles.ageChip, age === a.v && styles.ageChipOn]}>
-                    <Text style={[styles.ageText, age === a.v && { color: colors.white }]}>{a.label}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </>
-          )}
+          <FadeIn key={step} distance={18} duration={360}>
+            {step === 'about' && (
+              <>
+                <Title title="Faisons connaissance" sub="Pour personnaliser votre profil et vos suggestions." />
+                <Label>Votre prénom (facultatif)</Label>
+                <TextInput
+                  value={firstName}
+                  onChangeText={setFirstName}
+                  placeholder="Comment vous appeler ?"
+                  placeholderTextColor={colors.faint}
+                  maxLength={24}
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                  returnKeyType="done"
+                  style={styles.nameInput}
+                />
+                <Label style={{ marginTop: 28 }}>Vous portez plutôt des parfums</Label>
+                <OptionTiles
+                  options={[
+                    { key: 'F' as const, icon: 'female', label: 'Féminins' },
+                    { key: 'M' as const, icon: 'male', label: 'Masculins' },
+                    { key: null, icon: 'unisex', label: 'Peu importe' },
+                  ]}
+                  value={sex}
+                  onChange={setSex}
+                />
+                <Label style={{ marginTop: 28 }}>Votre âge</Label>
+                <View style={styles.wrap}>
+                  {AGES.map((a) => (
+                    <Tap
+                      key={a.v}
+                      onPress={() => setAge(a.v)}
+                      scaleTo={0.94}
+                      style={[styles.ageChip, age === a.v && styles.ageChipOn]}
+                    >
+                      <Text style={[styles.ageText, age === a.v && { color: colors.white }]}>{a.label}</Text>
+                    </Tap>
+                  ))}
+                </View>
+              </>
+            )}
 
-          {step === 'fetiches' && <FetichesStep fetiches={fetiches} setFetiches={setFetiches} />}
+            {step === 'fetiches' && <FetichesStep fetiches={fetiches} setFetiches={setFetiches} />}
 
-          {step === 'pourquoi' && (
-            <>
-              <Title title="Pourquoi en changer ?" sub="Vos fétiches guident nos suggestions. Dites-nous ce que vous cherchez." />
-              <OptionRow
-                icon="refresh"
-                label="Retrouver quelque chose de proche"
-                sub="Il n'est plus fabriqué, ou je cherche une alternative."
-                active={reason === 'arrete'}
-                onPress={() => setReason('arrete')}
-              />
-              <OptionRow icon="sparkle" label="Changer d'esprit" sub="J'ai envie de découvrir d'autres univers." active={reason === 'esprit'} onPress={() => setReason('esprit')} />
-              <OptionRow icon="library" label="Élargir ma collection" sub="Des parfums dans la même veine, et quelques surprises." active={reason === 'elargir'} onPress={() => setReason('elargir')} />
-            </>
-          )}
+            {step === 'pourquoi' && (
+              <>
+                <Title
+                  title="Pourquoi en changer ?"
+                  sub="Vos fétiches guident nos suggestions. Dites-nous ce que vous cherchez."
+                />
+                <OptionRow
+                  icon="refresh"
+                  label="Retrouver quelque chose de proche"
+                  sub="Il n'est plus fabriqué, ou je cherche une alternative."
+                  active={reason === 'arrete'}
+                  onPress={() => setReason('arrete')}
+                />
+                <OptionRow
+                  icon="sparkle"
+                  label="Changer d'esprit"
+                  sub="J'ai envie de découvrir d'autres univers."
+                  active={reason === 'esprit'}
+                  onPress={() => setReason('esprit')}
+                />
+                <OptionRow
+                  icon="library"
+                  label="Élargir ma collection"
+                  sub="Des parfums dans la même veine, et quelques surprises."
+                  active={reason === 'elargir'}
+                  onPress={() => setReason('elargir')}
+                />
+              </>
+            )}
 
-          {step === 'profil' && (
-            <ProfileStep
-              radar={radar}
-              setRadar={(v) => {
-                radarTouched.current = true;
-                setRadar(v);
-              }}
-              likes={likes}
-            />
-          )}
+            {step === 'profil' && (
+              <ProfileStep
+                radar={radar}
+                setRadar={(v) => {
+                  radarTouched.current = true;
+                  setRadar(v);
+                }}
+                likes={likes}
+              />
+            )}
 
-          {step === 'criteres' && (
-            <>
-              <Title title="D'autres choses importantes ?" sub="Facultatif, vous pourrez tout modifier plus tard." />
-              <Label>Saison</Label>
-              <OptionTiles<Prefs['season']>
-                options={[
-                  { key: 'any', icon: 'none', label: 'Peu importe' },
-                  { key: 'froides' as Season, icon: 'snow', label: 'Saisons froides' },
-                  { key: 'chaudes' as Season, icon: 'sun', label: 'Saisons chaudes' },
-                ]}
-                value={season}
-                onChange={setSeason}
-              />
-              <Label style={{ marginTop: 26 }}>Moment</Label>
-              <OptionTiles<Prefs['usage']>
-                options={[
-                  { key: 'any', icon: 'allUsage', label: 'Peu importe' },
-                  { key: 'bureau' as Usage, icon: 'briefcase', label: 'Journée, bureau' },
-                  { key: 'sortir' as Usage, icon: 'glass', label: 'Soirées, sorties' },
-                ]}
-                value={usage}
-                onChange={setUsage}
-              />
-              <Label style={{ marginTop: 26 }}>Critères spéciaux</Label>
-              <ToggleRow label="Ne sentir comme personne" sub="Moins de best-sellers, plus de pépites." value={unique} onChange={setUnique} />
-              <ToggleRow label="Tenir toute la journée" sub="Privilégier les parfums à bonne tenue." value={allDay} onChange={setAllDay} />
-            </>
-          )}
+            {step === 'criteres' && (
+              <>
+                <Title title="D'autres choses importantes ?" sub="Facultatif, vous pourrez tout modifier plus tard." />
+                <Label>Saison</Label>
+                <OptionTiles<Prefs['season']>
+                  options={[
+                    { key: 'any', icon: 'none', label: 'Peu importe' },
+                    {
+                      key: 'froides' as Season,
+                      icon: 'snow',
+                      label: 'Saisons froides',
+                    },
+                    {
+                      key: 'chaudes' as Season,
+                      icon: 'sun',
+                      label: 'Saisons chaudes',
+                    },
+                  ]}
+                  value={season}
+                  onChange={setSeason}
+                />
+                <Label style={{ marginTop: 26 }}>Moment</Label>
+                <OptionTiles<Prefs['usage']>
+                  options={[
+                    { key: 'any', icon: 'allUsage', label: 'Peu importe' },
+                    {
+                      key: 'bureau' as Usage,
+                      icon: 'briefcase',
+                      label: 'Journée, bureau',
+                    },
+                    {
+                      key: 'sortir' as Usage,
+                      icon: 'glass',
+                      label: 'Soirées, sorties',
+                    },
+                  ]}
+                  value={usage}
+                  onChange={setUsage}
+                />
+                <Label style={{ marginTop: 26 }}>Critères spéciaux</Label>
+                <ToggleRow
+                  label="Ne sentir comme personne"
+                  sub="Moins de best-sellers, plus de pépites."
+                  value={unique}
+                  onChange={setUnique}
+                />
+                <ToggleRow
+                  label="Tenir toute la journée"
+                  sub="Privilégier les parfums à bonne tenue."
+                  value={allDay}
+                  onChange={setAllDay}
+                />
+              </>
+            )}
+          </FadeIn>
         </ScrollView>
       )}
 
@@ -219,7 +308,7 @@ function Title({ title, sub }: { title: string; sub?: string }) {
 }
 
 function Label({ children, style }: { children: string; style?: object }) {
-  return <Text style={[styles.label, style]}>{children.toUpperCase()}</Text>;
+  return <Text style={[styles.label, style]}>{children}</Text>;
 }
 
 function Intro({ onStart }: { onStart: () => void }) {
@@ -246,7 +335,7 @@ function Intro({ onStart }: { onStart: () => void }) {
       <Text style={styles.brandTitle}>Sillage</Text>
       <Text style={styles.tagline}>Votre profil olfactif, parfum après parfum.</Text>
       <Text style={styles.stats}>
-        {db.perfumes.length.toLocaleString('fr-FR')} PARFUMS · {db.brands.length.toLocaleString('fr-FR')} MAISONS
+        {db.perfumes.length.toLocaleString('fr-FR')} parfums · {db.brands.length.toLocaleString('fr-FR')} maisons
       </Text>
       <View style={{ flex: 1 }} />
       <PrimaryButton label="Commencer" onPress={onStart} style={{ alignSelf: 'stretch', marginHorizontal: 24 }} />
@@ -260,7 +349,8 @@ function FetichesStep({ fetiches, setFetiches }: { fetiches: number[]; setFetich
   const [q, setQ] = useState('');
   const dq = useDeferredValue(q);
   const results = useMemo(() => search(db, dq, 15).perfumes, [db, dq]);
-  const toggle = (id: number) => setFetiches(fetiches.includes(id) ? fetiches.filter((x) => x !== id) : [...fetiches, id]);
+  const toggle = (id: number) =>
+    setFetiches(fetiches.includes(id) ? fetiches.filter((x) => x !== id) : [...fetiches, id]);
   return (
     <>
       <Title title="Vos parfums fétiches" sub="Ceux que vous aimez porter, ou que vous avez adorés." />
@@ -276,7 +366,12 @@ function FetichesStep({ fetiches, setFetiches }: { fetiches: number[]; setFetich
           ))}
         </View>
       )}
-      <SearchField value={q} onChange={setQ} placeholder="Rechercher un parfum, une maison…" style={{ borderWidth: 1, borderColor: colors.line }} />
+      <SearchField
+        value={q}
+        onChange={setQ}
+        placeholder="Rechercher un parfum, une maison…"
+        style={{ borderWidth: 1, borderColor: colors.line }}
+      />
       <View style={{ marginTop: 10 }}>
         {results.map((p) => {
           const on = fetiches.includes(p.id);
@@ -288,7 +383,12 @@ function FetichesStep({ fetiches, setFetiches }: { fetiches: number[]; setFetich
               onPress={() => toggle(p.id)}
               right={
                 <View style={[styles.addBtn, on && { backgroundColor: colors.ink }]}>
-                  <Icon name={on ? 'check' : 'plus'} size={18} color={on ? colors.white : colors.ink} strokeWidth={1.8} />
+                  <Icon
+                    name={on ? 'check' : 'plus'}
+                    size={18}
+                    color={on ? colors.white : colors.ink}
+                    strokeWidth={1.8}
+                  />
                 </View>
               }
             />
@@ -338,7 +438,10 @@ function ScentStep({
 
   return (
     <View style={{ flex: 1 }}>
-      <Title title="Quelles odeurs vous transportent ?" sub={`À droite si vous aimez, à gauche sinon · ${Math.min(done + 1, SCENTS.length)} / ${SCENTS.length}`} />
+      <Title
+        title="Quelles odeurs vous transportent ?"
+        sub={`À droite si vous aimez, à gauche sinon · ${Math.min(done + 1, SCENTS.length)} / ${SCENTS.length}`}
+      />
       <View style={{ flex: 1, marginHorizontal: 20 }} onLayout={(e) => setDeckH(e.nativeEvent.layout.height)}>
         {deckH > 0 && queue.length > 0 && (
           <SwipeDeck
@@ -346,7 +449,7 @@ function ScentStep({
             items={queue}
             keyOf={(s) => s.id}
             height={deckH}
-            labels={{ left: 'BOF', right: "J'AIME" }}
+            labels={{ left: 'Bof', right: "J'aime" }}
             onSwipe={onSwipe}
             renderCard={(s) => (
               <View style={styles.scentCard}>
@@ -355,7 +458,7 @@ function ScentStep({
                   <Text style={styles.scentTitle}>{s.title}</Text>
                 </View>
                 <View style={styles.scentInfo}>
-                  <Text style={styles.label}>ÉQUIVALENT EN PARFUMERIE</Text>
+                  <Text style={styles.label}>Équivalent en parfumerie</Text>
                   <View style={[styles.wrap, { marginTop: 2 }]}>
                     {s.equivalents.map((e) => (
                       <View key={e.label} style={styles.equiv}>
@@ -371,21 +474,39 @@ function ScentStep({
         )}
       </View>
       <View style={[styles.scentActions, { paddingBottom: insets.bottom + 12 }]}>
-        <Pressable style={styles.roundBtn} onPress={() => deckRef.current?.swipe('left')} accessibilityLabel="Je n'aime pas">
+        <Tap
+          style={styles.roundBtn}
+          onPress={() => deckRef.current?.swipe('left')}
+          accessibilityLabel="Je n'aime pas"
+          scaleTo={0.88}
+        >
           <Icon name="frown" size={28} color={colors.nopeStrong} strokeWidth={1.6} />
-        </Pressable>
-        <Pressable onPress={onDone} hitSlop={10}>
-          <Text style={styles.skip}>PASSER</Text>
-        </Pressable>
-        <Pressable style={styles.roundBtn} onPress={() => deckRef.current?.swipe('right')} accessibilityLabel="J'aime">
+        </Tap>
+        <Tap onPress={onDone} hitSlop={10} style={styles.skipBtn}>
+          <Text style={styles.skip}>Passer</Text>
+        </Tap>
+        <Tap
+          style={styles.roundBtn}
+          onPress={() => deckRef.current?.swipe('right')}
+          accessibilityLabel="J'aime"
+          scaleTo={0.88}
+        >
           <Icon name="heart" size={28} color={colors.likeStrong} strokeWidth={1.6} />
-        </Pressable>
+        </Tap>
       </View>
     </View>
   );
 }
 
-function ProfileStep({ radar, setRadar, likes }: { radar: number[]; setRadar: (v: number[]) => void; likes: string[] }) {
+function ProfileStep({
+  radar,
+  setRadar,
+  likes,
+}: {
+  radar: number[];
+  setRadar: (v: number[]) => void;
+  likes: string[];
+}) {
   const db = getDb();
   const { width } = useWindowDimensions();
   const favNotes = useStore((s) => s.favNotes);
@@ -412,7 +533,9 @@ function ProfileStep({ radar, setRadar, likes }: { radar: number[]; setRadar: (v
         <Radar values={radar} size={Math.min(width - 16, 380)} variant="light" onChange={setRadar} />
       </View>
       <Label style={{ marginTop: 8 }}>Notes favorites et notes à éviter</Label>
-      <Text style={[styles.sub, { textAlign: 'left', marginTop: -4, marginBottom: 12 }]}>Touchez une fois pour aimer, deux fois pour éviter.</Text>
+      <Text style={[styles.sub, { textAlign: 'left', marginTop: -4, marginBottom: 12 }]}>
+        Touchez une fois pour aimer, deux fois pour éviter.
+      </Text>
       <View style={styles.wrap}>
         {candidates.map((id) => (
           <NoteChip key={id} note={db.notes[id]} />
@@ -427,30 +550,146 @@ function ProfileStep({ radar, setRadar, likes }: { radar: number[]; setRadar: (v
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface },
-  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, marginBottom: 16 },
-  progress: { flex: 1, height: 2, backgroundColor: colors.line, marginHorizontal: 12 },
-  progressFill: { height: 2, backgroundColor: colors.ink },
-  counter: { width: 40, textAlign: 'right', fontFamily: fonts.sans, fontSize: 12, color: colors.muted },
+  screen: { flex: 1, backgroundColor: colors.bg },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    marginBottom: 18,
+  },
+  progress: {
+    flex: 1,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.surfaceAlt,
+    marginHorizontal: 14,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.champagne,
+  },
+  counter: {
+    width: 40,
+    textAlign: 'right',
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    color: colors.muted,
+  },
   body: { paddingHorizontal: 20, paddingBottom: 30 },
-  title: { fontFamily: fonts.displayLight, fontSize: 28, lineHeight: 33, color: colors.ink, textAlign: 'center', paddingHorizontal: 10 },
-  sub: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center', marginTop: 8, paddingHorizontal: 12 },
-  label: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 2, color: colors.muted, marginBottom: 12 },
+  title: {
+    fontFamily: fonts.displayLight,
+    fontSize: 28,
+    lineHeight: 33,
+    color: colors.ink,
+    textAlign: 'center',
+    paddingHorizontal: 10,
+  },
+  sub: {
+    fontFamily: fonts.sans,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.muted,
+    textAlign: 'center',
+    marginTop: 8,
+    paddingHorizontal: 12,
+  },
+  label: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 14,
+    color: colors.inkSoft,
+    marginBottom: 12,
+  },
+  nameInput: {
+    fontFamily: fonts.display,
+    fontSize: 18,
+    color: colors.ink,
+    backgroundColor: colors.card,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 16,
+    height: 54,
+    outlineStyle: 'none',
+  } as object,
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  ageChip: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 999 },
+  ageChip: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 999,
+  },
   ageChipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   ageText: { fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
-  footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.surface },
+  footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.bg },
   intro: { flex: 1, backgroundColor: colors.bg, alignItems: 'center' },
-  introBottles: { flexDirection: 'row', alignItems: 'flex-end', height: 240, marginBottom: 26 },
-  brandTitle: { fontFamily: fonts.displayLight, fontSize: 56, color: colors.ink, letterSpacing: 1 },
-  tagline: { fontFamily: fonts.display, fontSize: 18, color: colors.inkSoft, marginTop: 4, textAlign: 'center', paddingHorizontal: 30 },
-  stats: { fontFamily: fonts.sans, fontSize: 12, letterSpacing: 2, color: colors.muted, marginTop: 18 },
-  privacy: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted, marginTop: 14 },
-  fetiche: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.ink, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, maxWidth: '100%' },
-  feticheText: { fontFamily: fonts.sans, fontSize: 14, color: colors.white, flexShrink: 1 },
-  addBtn: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  scentCard: { flex: 1, backgroundColor: colors.white, overflow: 'hidden' },
+  introBottles: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    height: 240,
+    marginBottom: 26,
+  },
+  brandTitle: {
+    fontFamily: fonts.displayLight,
+    fontSize: 56,
+    color: colors.ink,
+    letterSpacing: 1,
+  },
+  tagline: {
+    fontFamily: fonts.display,
+    fontSize: 18,
+    color: colors.inkSoft,
+    marginTop: 4,
+    textAlign: 'center',
+    paddingHorizontal: 30,
+  },
+  stats: {
+    fontFamily: fonts.sans,
+    fontSize: 13.5,
+    color: colors.champagne,
+    marginTop: 18,
+  },
+  privacy: {
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: 14,
+  },
+  fetiche: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.ink,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    maxWidth: '100%',
+  },
+  feticheText: {
+    fontFamily: fonts.sans,
+    fontSize: 14,
+    color: colors.white,
+    flexShrink: 1,
+  },
+  addBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scentCard: {
+    flex: 1,
+    backgroundColor: colors.card,
+    borderRadius: 28,
+    overflow: 'hidden',
+    ...softShadow,
+  },
   scentTitle: {
     position: 'absolute',
     left: 18,
@@ -464,12 +703,49 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
   },
   scentInfo: { padding: 16, height: 112 },
-  equiv: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  equiv: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
   equivDot: { width: 10, height: 10, borderRadius: 5, marginRight: 7 },
   equivText: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.ink },
-  scentActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 16, paddingHorizontal: 30 },
-  roundBtn: { width: 66, height: 66, borderRadius: 33, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  skip: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 2, color: colors.muted },
-  moreNotes: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.faint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  scentActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingTop: 16,
+    paddingHorizontal: 30,
+  },
+  roundBtn: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow,
+  },
+  skipBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+  },
+  skip: { fontFamily: fonts.sansMedium, fontSize: 14, color: colors.inkSoft },
+  moreNotes: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.faint,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
   moreNotesText: { fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
 });

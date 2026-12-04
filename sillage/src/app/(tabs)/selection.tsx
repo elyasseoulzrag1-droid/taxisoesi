@@ -1,14 +1,16 @@
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../components/Icon';
-import { Chips, Header, PerfumeRow } from '../../components/ui';
+import { FadeIn, Tap } from '../../components/motion';
+import { artGradient, PerfumeArt } from '../../components/PerfumeArt';
+import { AffinityPill, Chips, Header, PerfumeRow, RoundIcon } from '../../components/ui';
 import { getDb } from '../../lib/db';
 import { useReco } from '../../lib/hooks';
-import { affinityPct, ranked } from '../../lib/reco';
+import { affinityPct, isWearable, ranked } from '../../lib/reco';
 import { useStore } from '../../lib/store';
-import { colors, fonts } from '../../lib/theme';
-import { pct } from '../../lib/util';
+import { colors, fonts, gutter, radius, shadow } from '../../lib/theme';
 
 type Filter = 'all' | 'suivies' | `f${number}`;
 
@@ -31,6 +33,7 @@ export default function Selection() {
     const followedSet = new Set(followed);
     const fam = filter.startsWith('f') ? Number(filter.slice(1)) : -1;
     const all = ranked(db, scores, profile, 500, (p) => {
+      if (!isWearable(p)) return false;
       if (filter === 'suivies') return followedSet.has(p.brand);
       if (fam >= 0) return p.famIdx === fam;
       return true;
@@ -50,51 +53,52 @@ export default function Selection() {
     return out;
   }, [db, scores, profile, filter, followed]);
 
+  const top = filter === 'all' ? list[0] : undefined;
+  const rest = top !== undefined ? list.slice(1) : list;
+
   return (
     <View style={styles.screen}>
       <Header
-        title="Sélection"
-        right={
-          <Pressable hitSlop={12} onPress={() => router.push('/preferences')} accessibilityLabel="Éditer mon profil">
-            <Icon name="pencil" size={22} />
-          </Pressable>
-        }
+        title="Pour moi"
+        subtitle="Classés selon votre profil olfactif"
+        right={<RoundIcon icon="pencil" onPress={() => router.push('/preferences')} label="Ajuster mon profil" />}
       />
-      <View style={styles.sub}>
-        <Text style={styles.subText}>POUR MOI</Text>
-      </View>
-      <View style={{ paddingVertical: 12 }}>
+      <View style={{ paddingTop: 4, paddingBottom: 12 }}>
         <Chips options={options} value={filter} onChange={setFilter} />
       </View>
       <FlatList
-        data={list}
+        data={rest}
         keyExtractor={(i) => String(i)}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 24 }}
         initialNumToRender={6}
         windowSize={7}
-        renderItem={({ item }) => {
+        ListHeaderComponent={top !== undefined ? <TopPick id={top} affinity={affinityPct(scores[top])} /> : undefined}
+        renderItem={({ item, index }) => {
           const p = db.perfumes[item];
           const testing = statuses[p.key]?.s === 'tester';
-          return (
-            <View>
-              <View style={styles.band}>
-                <Text style={styles.bandText}>AFFINITÉ {pct(affinityPct(scores[item]))}</Text>
-              </View>
-              <PerfumeRow
-                p={p}
-                right={
-                  <Pressable
-                    hitSlop={12}
-                    onPress={() => setStatus(p.key, 'tester')}
-                    accessibilityLabel={testing ? 'Retirer de À tester' : 'Ajouter à À tester'}
-                    style={{ alignSelf: 'flex-start', padding: 4 }}
-                  >
-                    <Icon name={testing ? 'bookmarkFill' : 'bookmark'} size={22} color={testing ? '#9B7B36' : colors.faint} />
-                  </Pressable>
-                }
-              />
-            </View>
+          const row = (
+            <PerfumeRow
+              p={p}
+              affinity={affinityPct(scores[item])}
+              right={
+                <Tap
+                  hitSlop={12}
+                  onPress={() => setStatus(p.key, 'tester')}
+                  accessibilityLabel={testing ? 'Retirer de À tester' : 'Ajouter à À tester'}
+                  style={[styles.save, testing && styles.saveOn]}
+                  scaleTo={0.85}
+                >
+                  <Icon
+                    name={testing ? 'bookmarkFill' : 'bookmark'}
+                    size={17}
+                    color={testing ? colors.white : colors.muted}
+                    strokeWidth={1.6}
+                  />
+                </Tap>
+              }
+            />
           );
+          return index < 6 ? <FadeIn delay={index * 45}>{row}</FadeIn> : row;
         }}
         ListEmptyComponent={<Text style={styles.empty}>Aucun parfum ne correspond à ce filtre.</Text>}
       />
@@ -102,11 +106,80 @@ export default function Selection() {
   );
 }
 
+/** Meilleure piste, mise en avant en tete de liste. */
+function TopPick({ id, affinity }: { id: number; affinity: number }) {
+  const p = getDb().perfumes[id];
+  return (
+    <FadeIn>
+      <Tap onPress={() => router.push(`/parfum/${p.id}`)} scaleTo={0.98} style={styles.topWrap}>
+        <LinearGradient colors={artGradient(p, 0.86, 0.62)} style={styles.top}>
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <Text style={styles.topKicker}>Votre meilleure piste</Text>
+            <Text style={styles.topName} numberOfLines={3}>
+              {p.name}
+            </Text>
+            <Text style={styles.topBrand}>{p.brand}</Text>
+            <AffinityPill
+              value={affinity}
+              style={{
+                marginTop: 14,
+                backgroundColor: 'rgba(255,255,255,0.9)',
+              }}
+            />
+          </View>
+          <PerfumeArt perfume={p} size={150} photoSize={190} />
+        </LinearGradient>
+      </Tap>
+    </FadeIn>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface },
-  sub: { backgroundColor: colors.bg, alignItems: 'center', paddingBottom: 12 },
-  subText: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 2.4, color: colors.muted },
-  band: { backgroundColor: colors.ink, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5 },
-  bandText: { color: colors.white, fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 1.6 },
-  empty: { textAlign: 'center', fontFamily: fonts.sans, color: colors.muted, marginTop: 40 },
+  screen: { flex: 1, backgroundColor: colors.bg },
+  save: {
+    alignSelf: 'flex-start',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveOn: { backgroundColor: colors.testStrong },
+  topWrap: { marginBottom: 16, borderRadius: radius.card, ...shadow },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: radius.card,
+    paddingLeft: 20,
+    paddingRight: 8,
+    paddingVertical: 12,
+    overflow: 'hidden',
+  },
+  topKicker: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 1.4,
+    color: colors.inkSoft,
+    textTransform: 'uppercase',
+  },
+  topName: {
+    fontFamily: fonts.displayLight,
+    fontSize: 27,
+    lineHeight: 31,
+    color: colors.ink,
+    marginTop: 6,
+  },
+  topBrand: {
+    fontFamily: fonts.sans,
+    fontSize: 14,
+    color: colors.inkSoft,
+    marginTop: 4,
+  },
+  empty: {
+    textAlign: 'center',
+    fontFamily: fonts.sans,
+    color: colors.muted,
+    marginTop: 40,
+  },
 });

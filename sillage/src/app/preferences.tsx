@@ -25,30 +25,52 @@ export default function Preferences() {
     s[list]
       .map((n) => findNote(db, n))
       .filter((id) => id >= 0)
-      .map((id) => <NoteChip key={id} note={db.notes[id]} removable onPress={() => s.toggleNote(list, db.notes[id].name)} />);
+      .map((id) => (
+        <NoteChip key={id} note={db.notes[id]} removable onPress={() => s.toggleNote(list, db.notes[id].name)} />
+      ));
 
   const cycleScent = (id: string) => {
-    if (s.scentLikes.includes(id)) s.setPrefs({ scentLikes: s.scentLikes.filter((x) => x !== id), scentDislikes: [...s.scentDislikes, id] });
+    if (s.scentLikes.includes(id))
+      s.setPrefs({
+        scentLikes: s.scentLikes.filter((x) => x !== id),
+        scentDislikes: [...s.scentDislikes, id],
+      });
     else if (s.scentDislikes.includes(id)) s.setPrefs({ scentDislikes: s.scentDislikes.filter((x) => x !== id) });
     else s.setPrefs({ scentLikes: [...s.scentLikes, id] });
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surface }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="Préférences" back />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 50 }}>
         <Section title="Profil olfactif" sub="Faites glisser les points pour l'ajuster.">
-          <View style={{ alignItems: 'center', backgroundColor: colors.white, paddingVertical: 4 }}>
-            <Radar values={s.radar} size={Math.min(width - 40, 360)} variant="light" onChange={(radar) => s.setPrefs({ radar })} />
+          <View
+            style={{
+              alignItems: 'center',
+              backgroundColor: colors.card,
+              borderRadius: 22,
+              paddingVertical: 4,
+            }}
+          >
+            <Radar
+              values={s.radar}
+              size={Math.min(width - 40, 360)}
+              variant="light"
+              onChange={(radar) => s.setPrefs({ radar })}
+            />
           </View>
         </Section>
 
         <Section title="Notes favorites" action={() => router.push('/notes?list=favNotes')}>
-          <View style={styles.wrap}>{s.favNotes.length ? noteList('favNotes') : <Empty text="Aucune note favorite." />}</View>
+          <View style={styles.wrap}>
+            {s.favNotes.length ? noteList('favNotes') : <Empty text="Aucune note favorite." />}
+          </View>
         </Section>
 
         <Section title="Notes à éviter" action={() => router.push('/notes?list=avoidNotes')}>
-          <View style={styles.wrap}>{s.avoidNotes.length ? noteList('avoidNotes') : <Empty text="Aucune note à éviter." />}</View>
+          <View style={styles.wrap}>
+            {s.avoidNotes.length ? noteList('avoidNotes') : <Empty text="Aucune note à éviter." />}
+          </View>
         </Section>
 
         <Section title="Changer d'esprit">
@@ -76,8 +98,16 @@ export default function Preferences() {
           <OptionTiles<Prefs['season']>
             options={[
               { key: 'any', icon: 'none', label: 'Peu importe' },
-              { key: 'froides' as Season, icon: 'snow', label: 'Saisons froides' },
-              { key: 'chaudes' as Season, icon: 'sun', label: 'Saisons chaudes' },
+              {
+                key: 'froides' as Season,
+                icon: 'snow',
+                label: 'Saisons froides',
+              },
+              {
+                key: 'chaudes' as Season,
+                icon: 'sun',
+                label: 'Saisons chaudes',
+              },
             ]}
             value={s.season}
             onChange={(season) => s.setPrefs({ season })}
@@ -88,8 +118,16 @@ export default function Preferences() {
           <OptionTiles<Prefs['usage']>
             options={[
               { key: 'any', icon: 'allUsage', label: 'Peu importe' },
-              { key: 'bureau' as Usage, icon: 'briefcase', label: 'Journée, bureau' },
-              { key: 'sortir' as Usage, icon: 'glass', label: 'Soirées, sorties' },
+              {
+                key: 'bureau' as Usage,
+                icon: 'briefcase',
+                label: 'Journée, bureau',
+              },
+              {
+                key: 'sortir' as Usage,
+                icon: 'glass',
+                label: 'Soirées, sorties',
+              },
             ]}
             value={s.usage}
             onChange={(usage) => s.setPrefs({ usage })}
@@ -97,8 +135,18 @@ export default function Preferences() {
         </Section>
 
         <Section title="Critères spéciaux">
-          <ToggleRow label="Ne sentir comme personne" sub="Moins de best-sellers, plus de pépites." value={s.unique} onChange={(unique) => s.setPrefs({ unique })} />
-          <ToggleRow label="Tenir toute la journée" sub="Privilégier les parfums à bonne tenue." value={s.allDay} onChange={(allDay) => s.setPrefs({ allDay })} />
+          <ToggleRow
+            label="Ne sentir comme personne"
+            sub="Moins de best-sellers, plus de pépites."
+            value={s.unique}
+            onChange={(unique) => s.setPrefs({ unique })}
+          />
+          <ToggleRow
+            label="Tenir toute la journée"
+            sub="Privilégier les parfums à bonne tenue."
+            value={s.allDay}
+            onChange={(allDay) => s.setPrefs({ allDay })}
+          />
         </Section>
 
         <Section title="Odeurs appréciées" sub="Touchez une fois pour aimer, deux fois pour ne pas aimer.">
@@ -106,10 +154,22 @@ export default function Preferences() {
             {SCENTS.map((sc) => {
               const st = s.scentLikes.includes(sc.id) ? 'like' : s.scentDislikes.includes(sc.id) ? 'nope' : null;
               return (
-                <Pressable key={sc.id} onPress={() => cycleScent(sc.id)} style={[styles.scent, st === 'like' && styles.scentLike, st === 'nope' && styles.scentNope]}>
+                <Pressable
+                  key={sc.id}
+                  onPress={() => cycleScent(sc.id)}
+                  style={[styles.scent, st === 'like' && styles.scentLike, st === 'nope' && styles.scentNope]}
+                >
                   {st === 'like' && <Icon name="heartFill" size={13} color={colors.white} />}
                   {st === 'nope' && <Icon name="close" size={13} color={colors.nopeStrong} strokeWidth={2} />}
-                  <Text style={[styles.scentText, st === 'like' && { color: colors.white }, st === 'nope' && { color: colors.nopeStrong }]}>{sc.title}</Text>
+                  <Text
+                    style={[
+                      styles.scentText,
+                      st === 'like' && { color: colors.white },
+                      st === 'nope' && { color: colors.nopeStrong },
+                    ]}
+                  >
+                    {sc.title}
+                  </Text>
                 </Pressable>
               );
             })}
@@ -124,7 +184,11 @@ export default function Preferences() {
                 return (
                   <Pressable key={name} style={styles.scent} onPress={() => b && router.push(`/marque/${b.id}`)}>
                     <Text style={styles.scentText}>{name}</Text>
-                    <Pressable hitSlop={8} onPress={() => s.toggleFollow(name)} accessibilityLabel={`Ne plus suivre ${name}`}>
+                    <Pressable
+                      hitSlop={8}
+                      onPress={() => s.toggleFollow(name)}
+                      accessibilityLabel={`Ne plus suivre ${name}`}
+                    >
                       <Icon name="close" size={12} color={colors.muted} />
                     </Pressable>
                   </Pressable>
@@ -137,25 +201,39 @@ export default function Preferences() {
         </Section>
 
         <Section title="Parfums fétiches" action={() => router.push('/ajouter?mode=fetiche')}>
-          {fetiches.length ? fetiches.map((id) => <PerfumeRow key={id} p={db.perfumes[id]} compact />) : <Empty text="Aucun parfum fétiche." />}
+          {fetiches.length ? (
+            fetiches.map((id) => <PerfumeRow key={id} p={db.perfumes[id]} compact />)
+          ) : (
+            <Empty text="Aucun parfum fétiche." />
+          )}
         </Section>
       </ScrollView>
     </View>
   );
 }
 
-function Section({ title, sub, action, children }: { title: string; sub?: string; action?: () => void; children: React.ReactNode }) {
+function Section({
+  title,
+  sub,
+  action,
+  children,
+}: {
+  title: string;
+  sub?: string;
+  action?: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <View style={{ marginTop: 28 }}>
       <View style={styles.sectionHead}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text>
+          <Text style={styles.sectionTitle}>{title}</Text>
           {sub ? <Text style={styles.sectionSub}>{sub}</Text> : null}
         </View>
         {action && (
           <Pressable onPress={action} hitSlop={10} style={styles.add} accessibilityLabel={`Ajouter : ${title}`}>
-            <Icon name="plus" size={16} />
-            <Text style={styles.addText}>AJOUTER</Text>
+            <Icon name="plus" size={15} color={colors.champagne} strokeWidth={1.8} />
+            <Text style={styles.addText}>Ajouter</Text>
           </Pressable>
         )}
       </View>
@@ -169,15 +247,38 @@ function Empty({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
-  sectionHead: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 12 },
-  sectionTitle: { fontFamily: fonts.sansMedium, fontSize: 13, letterSpacing: 2.2, color: colors.ink },
-  sectionSub: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted, marginTop: 4 },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    marginBottom: 12,
+  },
+  sectionTitle: { fontFamily: fonts.display, fontSize: 20, color: colors.ink },
+  sectionSub: {
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    color: colors.muted,
+    marginTop: 4,
+  },
   add: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  addText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 1.6, color: colors.ink },
+  addText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 13.5,
+    color: colors.champagne,
+  },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   empty: { fontFamily: fonts.sans, fontSize: 14, color: colors.muted },
-  scent: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  scent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
   scentLike: { backgroundColor: colors.ink, borderColor: colors.ink },
-  scentNope: { backgroundColor: '#F7E1E1', borderColor: '#EBC2C2' },
+  scentNope: { backgroundColor: colors.nope, borderColor: colors.nope },
   scentText: { fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
 });

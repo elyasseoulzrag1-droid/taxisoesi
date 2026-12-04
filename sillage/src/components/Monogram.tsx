@@ -13,12 +13,21 @@ export function Monogram({ name, size = 72, dark }: { name: string; size?: numbe
         borderRadius: size / 2,
         borderWidth: 1,
         borderColor: dark ? colors.ink : colors.line,
-        backgroundColor: dark ? colors.ink : colors.white,
+        backgroundColor: dark ? colors.ink : colors.card,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Text style={{ fontFamily: fonts.display, fontSize: size * 0.32, color: dark ? colors.white : colors.ink, letterSpacing: 1 }}>{initials(name)}</Text>
+      <Text
+        style={{
+          fontFamily: fonts.display,
+          fontSize: size * 0.32,
+          color: dark ? colors.white : colors.champagne,
+          letterSpacing: 1,
+        }}
+      >
+        {initials(name)}
+      </Text>
     </View>
   );
 }

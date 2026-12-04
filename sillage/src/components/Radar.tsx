@@ -2,21 +2,26 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polygon } from 'react-native-svg';
 import { AXES } from '../lib/db';
-import { colors, fonts } from '../lib/theme';
+import { alpha, colors, fonts } from '../lib/theme';
 import { AXIS_ICONS, Icon } from './Icon';
 
 const angle = (i: number) => ((-90 + i * 45) * Math.PI) / 180;
 
-const AXIS_COLORS = ['#EFE7A8', '#C8B8A0', '#8A8160', '#C97268', '#EFC4C4', '#E9D3B0', '#C9A1A4', '#C4E5C0'];
+/** Couleur de chaque axe (agrumes, animales, boisees, epicees, florales, fruitees, sucrees, vertes). */
+export const AXIS_COLORS = ['#E5CF62', '#A88E72', '#7E7454', '#C9705F', '#E3A3AE', '#E7A86B', '#C48E8E', '#8DBE84'];
 
 interface Props {
   values: number[];
   size?: number;
   variant?: 'dark' | 'light';
   onChange?: (values: number[]) => void;
+  /** Second profil en pointilles (ex. gouts declares face aux gouts appris). */
+  compare?: number[];
+  /** Affiche les libelles des axes (par defaut oui). */
+  labels?: boolean;
 }
 
-export function Radar({ values, size = 300, variant = 'dark', onChange }: Props) {
+export function Radar({ values, size = 300, variant = 'dark', onChange, compare, labels = true }: Props) {
   const dark = variant === 'dark';
   const c = size / 2;
   const R = size * 0.3;
@@ -74,28 +79,38 @@ export function Radar({ values, size = 300, variant = 'dark', onChange }: Props)
   });
 
   const poly = values.map((v, i) => pt(i, Math.max(0.03, v)).join(',')).join(' ');
-  const ring = dark ? 'rgba(255,255,255,0.45)' : '#E2E2E2';
-  const fill = dark ? 'rgba(255,255,255,0.28)' : 'rgba(110,110,110,0.75)';
-  const labelColor = dark ? colors.white : colors.ink;
+  const comparePoly = compare ? compare.map((v, i) => pt(i, Math.max(0.03, v)).join(',')).join(' ') : null;
+  const ring = dark ? 'rgba(255,255,255,0.22)' : colors.line;
+  const stroke = dark ? colors.onDark : colors.champagne;
+  const fill = dark ? 'rgba(246,241,234,0.22)' : alpha(colors.champagne, 0.22);
+  const labelColor = dark ? colors.onDark : colors.inkSoft;
 
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size}>
-        {!dark && <Circle cx={c} cy={c} r={R} fill="#FFFFFF" />}
+        {!dark && <Circle cx={c} cy={c} r={R} fill={colors.bg} />}
         <Circle cx={c} cy={c} r={R} stroke={ring} strokeWidth={1} fill="none" />
         {[0.75, 0.5, 0.25].map((k) => (
-          <Circle key={k} cx={c} cy={c} r={R * k} stroke={ring} strokeWidth={0.8} strokeDasharray={dark ? '5,5' : undefined} fill="none" />
+          <Circle key={k} cx={c} cy={c} r={R * k} stroke={ring} strokeWidth={0.8} strokeDasharray="3,4" fill="none" />
         ))}
         {AXES.map((_, i) => {
           const [x, y] = pt(i, 1);
           return <Line key={i} x1={c} y1={c} x2={x} y2={y} stroke={ring} strokeWidth={0.8} />;
         })}
-        {dark &&
-          AXES.map((_, i) => {
-            const [x, y] = pt(i, 1);
-            return <Circle key={`e${i}`} cx={x} cy={y} r={4.5} stroke={ring} strokeWidth={1} fill={colors.dark} />;
-          })}
-        <Polygon points={poly} fill={fill} stroke={dark ? '#FFFFFF' : '#5A5A5A'} strokeWidth={1.4} />
+        {AXES.map((_, i) => {
+          const [x, y] = pt(i, 1);
+          return <Circle key={`e${i}`} cx={x} cy={y} r={3.2} fill={AXIS_COLORS[i]} />;
+        })}
+        {comparePoly ? (
+          <Polygon
+            points={comparePoly}
+            fill="none"
+            stroke={dark ? 'rgba(246,241,234,0.55)' : colors.faint}
+            strokeWidth={1.2}
+            strokeDasharray="4,4"
+          />
+        ) : null}
+        <Polygon points={poly} fill={fill} stroke={stroke} strokeWidth={1.6} strokeLinejoin="round" />
         {values.map((v, i) => {
           const [x, y] = pt(i, Math.max(0.03, v));
           return (
@@ -103,29 +118,31 @@ export function Radar({ values, size = 300, variant = 'dark', onChange }: Props)
               key={`p${i}`}
               cx={x}
               cy={y}
-              r={onChange ? 9 : 5}
-              fill="#FFFFFF"
-              stroke={dark ? '#FFFFFF' : '#6A6A6A'}
-              strokeWidth={onChange ? 1.2 : 0}
+              r={onChange ? 9 : 3.6}
+              fill={onChange ? colors.white : stroke}
+              stroke={stroke}
+              strokeWidth={onChange ? 1.4 : 0}
             />
           );
         })}
       </Svg>
 
-      {AXES.map((name, i) => {
-        const lx = c + Math.cos(angle(i)) * (R + size * 0.12);
-        const ly = c + Math.sin(angle(i)) * (R + size * 0.12);
-        return (
-          <View key={name} pointerEvents="none" style={[styles.label, { left: lx - 50, top: ly - (dark ? 26 : 20) }]}>
-            {dark ? (
-              <Icon name={AXIS_ICONS[i]} size={22} color={labelColor} strokeWidth={1.1} />
-            ) : (
-              <View style={[styles.swatch, { backgroundColor: AXIS_COLORS[i] }]} />
-            )}
-            <Text style={[dark ? styles.textDark : styles.textLight, { color: labelColor }]}>{dark ? name : name.toUpperCase()}</Text>
-          </View>
-        );
-      })}
+      {labels &&
+        AXES.map((name, i) => {
+          const lx = c + Math.cos(angle(i)) * (R + size * 0.12);
+          const ly = c + Math.sin(angle(i)) * (R + size * 0.12);
+          return (
+            <View key={name} pointerEvents="none" style={[styles.label, { left: lx - 50, top: ly - (dark ? 22 : 18) }]}>
+              <Icon
+                name={AXIS_ICONS[i]}
+                size={dark ? 20 : 18}
+                color={dark ? labelColor : AXIS_COLORS[i]}
+                strokeWidth={1.3}
+              />
+              <Text style={[styles.text, { color: labelColor }]}>{name}</Text>
+            </View>
+          );
+        })}
 
       {onChange && <View style={StyleSheet.absoluteFill} {...responder.panHandlers} />}
     </View>
@@ -134,7 +151,10 @@ export function Radar({ values, size = 300, variant = 'dark', onChange }: Props)
 
 const styles = StyleSheet.create({
   label: { position: 'absolute', width: 100, alignItems: 'center' },
-  swatch: { width: 12, height: 12, marginBottom: 6 },
-  textDark: { fontFamily: fonts.sansMedium, fontSize: 13, marginTop: 2, letterSpacing: 0.3 },
-  textLight: { fontFamily: fonts.sans, fontSize: 12, letterSpacing: 0.6 },
+  text: {
+    fontFamily: fonts.sans,
+    fontSize: 12.5,
+    marginTop: 2,
+    letterSpacing: 0.2,
+  },
 });

@@ -1,58 +1,127 @@
 import { router } from 'expo-router';
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import React, { memo, useEffect, useState } from 'react';
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import type { Gender, NoteInfo, Perfume } from '../lib/db';
-import { colors, fonts, lightness } from '../lib/theme';
-import { PerfumeArt, PHOTO_BG } from './PerfumeArt';
+import { colors, fonts, gutter, lightness, radius, softShadow } from '../lib/theme';
 import { Icon, type IconName } from './Icon';
+import { NATIVE_DRIVER, Tap } from './motion';
+import { PerfumeArt, PHOTO_BG } from './PerfumeArt';
 
-export const GENDER_ICON: Record<Gender, IconName> = { F: 'female', M: 'male', U: 'unisex' };
-export const GENDER_LABEL: Record<Gender, string> = { F: 'Féminin', M: 'Masculin', U: 'Unisexe' };
+export const GENDER_ICON: Record<Gender, IconName> = {
+  F: 'female',
+  M: 'male',
+  U: 'unisex',
+};
+export const GENDER_LABEL: Record<Gender, string> = {
+  F: 'Féminin',
+  M: 'Masculin',
+  U: 'Unisexe',
+};
 
-/** En-tete : titre serif centre, retour et action optionnels. */
+function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
+/** Bouton rond (retour, fermer, actions d'en-tete). */
+export function RoundIcon({
+  icon,
+  onPress,
+  label,
+  size = 40,
+  color = colors.ink,
+  style,
+}: {
+  icon: IconName;
+  onPress: () => void;
+  label: string;
+  size?: number;
+  color?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <Tap
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityLabel={label}
+      scaleTo={0.9}
+      style={[styles.roundIcon, { width: size, height: size, borderRadius: size / 2 }, style]}
+    >
+      <Icon name={icon} size={size * 0.5} color={color} strokeWidth={1.6} />
+    </Tap>
+  );
+}
+
+/**
+ * En-tete. Ecrans principaux : grand titre a gauche et sous-titre.
+ * Ecrans empiles (retour) et fenetres (fermer) : titre centre entre deux boutons ronds.
+ */
 export function Header({
   title,
+  subtitle,
   back,
   onClose,
   right,
-  large = true,
 }: {
   title: string;
+  subtitle?: string;
   back?: boolean;
   onClose?: () => void;
   right?: React.ReactNode;
+  /** Conserve pour compatibilite. */
   large?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  if (back || onClose) {
+    return (
+      <View style={[styles.headerCompact, { paddingTop: insets.top + 8 }]}>
+        <View style={styles.headerSide}>{back ? <RoundIcon icon="back" onPress={goBack} label="Retour" /> : null}</View>
+        <Text style={styles.headerCompactTitle} numberOfLines={1}>
+          {title}
+        </Text>
+        <View style={[styles.headerSide, { alignItems: 'flex-end' }]}>
+          {onClose ? <RoundIcon icon="close" onPress={onClose} label="Fermer" /> : right}
+        </View>
+      </View>
+    );
+  }
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-      <View style={styles.headerSide}>
-        {back && (
-          <Pressable hitSlop={12} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityLabel="Retour">
-            <Icon name="back" size={26} />
-          </Pressable>
-        )}
+    <View style={[styles.headerLarge, { paddingTop: insets.top + 10 }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.headerTitle} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? <Text style={styles.headerSub}>{subtitle}</Text> : null}
       </View>
-      <Text style={[styles.headerTitle, !large && { fontSize: 21 }]} numberOfLines={1}>
-        {title}
-      </Text>
-      <View style={[styles.headerSide, { alignItems: 'flex-end' }]}>
-        {onClose ? (
-          <Pressable hitSlop={12} onPress={onClose} accessibilityLabel="Fermer">
-            <Icon name="close" size={24} />
-          </Pressable>
-        ) : (
-          right
-        )}
-      </View>
+      {right ? <View style={styles.headerRight}>{right}</View> : null}
     </View>
   );
 }
 
-/** Arrondi blanc sur fond gris, sous les en-tetes. */
-export function Curve({ color = colors.bg, bg = colors.surface, height = 34, flip = false }: { color?: string; bg?: string; height?: number; flip?: boolean }) {
+/** Ancien arrondi sous les en-tetes sombres. */
+export function Curve({
+  color = colors.bg,
+  bg = colors.surface,
+  height = 34,
+  flip = false,
+}: {
+  color?: string;
+  bg?: string;
+  height?: number;
+  flip?: boolean;
+}) {
   return (
     <View style={{ height, backgroundColor: bg }}>
       <Svg width="100%" height={height} viewBox="0 0 100 10" preserveAspectRatio="none">
@@ -62,23 +131,69 @@ export function Curve({ color = colors.bg, bg = colors.surface, height = 34, fli
   );
 }
 
-export function Caps({ children, style, muted }: { children: React.ReactNode; style?: StyleProp<TextStyle>; muted?: boolean }) {
+/** Petit libelle en capitales (a utiliser avec parcimonie). */
+export function Caps({
+  children,
+  style,
+  muted,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<TextStyle>;
+  muted?: boolean;
+}) {
   return <Text style={[styles.caps, muted && { color: colors.muted }, style]}>{children}</Text>;
 }
 
-export function SectionTitle({ children, sub, dark, style }: { children: string; sub?: string; dark?: boolean; style?: StyleProp<ViewStyle> }) {
+export function SectionTitle({
+  children,
+  sub,
+  dark,
+  style,
+  center,
+  action,
+}: {
+  children: string;
+  sub?: string;
+  dark?: boolean;
+  style?: StyleProp<ViewStyle>;
+  center?: boolean;
+  action?: { label: string; onPress: () => void };
+}) {
   return (
-    <View style={[{ alignItems: 'center', marginBottom: 18 }, style]}>
-      <Text style={[styles.sectionTitle, dark && { color: colors.white }]}>{children.toUpperCase()}</Text>
-      {sub ? <Text style={styles.sectionSub}>{sub.toUpperCase()}</Text> : null}
+    <View style={[styles.section, center && { alignItems: 'center' }, style]}>
+      <View style={{ flex: 1, alignItems: center ? 'center' : 'flex-start' }}>
+        <Text style={[styles.sectionTitle, dark && { color: colors.onDark }, center && { textAlign: 'center' }]}>
+          {children}
+        </Text>
+        {sub ? (
+          <Text style={[styles.sectionSub, dark && { color: colors.onDarkMuted }, center && { textAlign: 'center' }]}>
+            {sub}
+          </Text>
+        ) : null}
+      </View>
+      {action ? (
+        <Tap onPress={action.onPress} hitSlop={8} style={styles.sectionAction}>
+          <Text style={styles.sectionActionText}>{action.label}</Text>
+          <Icon name="chevron" size={14} color={colors.champagne} strokeWidth={1.8} />
+        </Tap>
+      ) : null}
     </View>
   );
+}
+
+/** Carte blanche arrondie. */
+export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.card, style]}>{children}</View>;
 }
 
 export function Badge({ label, icon }: { label?: string; icon?: IconName }) {
   return (
     <View style={styles.badge}>
-      {icon ? <Icon name={icon} size={16} color="#9A9A9A" strokeWidth={1.2} /> : <Text style={styles.badgeText}>{label}</Text>}
+      {icon ? (
+        <Icon name={icon} size={14} color={colors.muted} strokeWidth={1.3} />
+      ) : (
+        <Text style={styles.badgeText}>{label}</Text>
+      )}
     </View>
   );
 }
@@ -86,21 +201,90 @@ export function Badge({ label, icon }: { label?: string; icon?: IconName }) {
 export function PerfumeBadges({ p }: { p: Perfume }) {
   return (
     <View style={styles.badges}>
-      {p.conc ? <Badge label={p.conc} /> : null}
+      {p.conc ? <Badge label={p.conc.charAt(0) + p.conc.slice(1).toLowerCase()} /> : null}
       <Badge icon={GENDER_ICON[p.gender]} />
     </View>
   );
 }
 
-export function PrimaryButton({ label, onPress, style, disabled, light }: { label: string; onPress: () => void; style?: StyleProp<ViewStyle>; disabled?: boolean; light?: boolean }) {
+/** Ligne discrete : genre, concentration, famille, annee. */
+export function PerfumeMeta({ p, style }: { p: Perfume; style?: StyleProp<ViewStyle> }) {
+  const parts = [
+    p.conc ? p.conc.charAt(0) + p.conc.slice(1).toLowerCase() : null,
+    p.family,
+    p.year ? String(p.year) : null,
+  ].filter(Boolean);
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [styles.primary, light && styles.primaryLight, (pressed || disabled) && { opacity: 0.6 }, style]}
-    >
-      <Text style={[styles.primaryText, light && { color: colors.ink }]}>{label.toUpperCase()}</Text>
-    </Pressable>
+    <View style={[styles.meta, style]}>
+      <Icon name={GENDER_ICON[p.gender]} size={13} color={colors.muted} strokeWidth={1.4} />
+      <Text style={styles.metaText} numberOfLines={1}>
+        {parts.join(' · ')}
+      </Text>
+    </View>
+  );
+}
+
+/** Pourcentage d'affinite avec un petit anneau. */
+export function AffinityPill({
+  value,
+  onDark,
+  style,
+}: {
+  value: number;
+  onDark?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const r = 6.5;
+  const c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(100, value)) / 100;
+  return (
+    <View style={[styles.affinity, onDark && { backgroundColor: 'rgba(255,255,255,0.14)' }, style]}>
+      <Svg width={17} height={17}>
+        <Circle
+          cx={8.5}
+          cy={8.5}
+          r={r}
+          stroke={onDark ? 'rgba(255,255,255,0.3)' : '#E6D6BF'}
+          strokeWidth={2.2}
+          fill="none"
+        />
+        <Circle
+          cx={8.5}
+          cy={8.5}
+          r={r}
+          stroke={onDark ? colors.white : colors.champagne}
+          strokeWidth={2.2}
+          fill="none"
+          strokeDasharray={`${c * v} ${c}`}
+          strokeLinecap="round"
+          transform="rotate(-90 8.5 8.5)"
+        />
+      </Svg>
+      <Text style={[styles.affinityText, onDark && { color: colors.white }]}>{Math.round(value)} %</Text>
+    </View>
+  );
+}
+
+export function PrimaryButton({
+  label,
+  onPress,
+  style,
+  disabled,
+  light,
+  icon,
+}: {
+  label: string;
+  onPress: () => void;
+  style?: StyleProp<ViewStyle>;
+  disabled?: boolean;
+  light?: boolean;
+  icon?: IconName;
+}) {
+  return (
+    <Tap onPress={onPress} disabled={disabled} style={[styles.primary, light && styles.primaryLight, style]}>
+      {icon ? <Icon name={icon} size={18} color={light ? colors.ink : colors.white} strokeWidth={1.7} /> : null}
+      <Text style={[styles.primaryText, light && { color: colors.ink }]}>{label}</Text>
+    </Tap>
   );
 }
 
@@ -118,64 +302,196 @@ export function Pill({
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.pill, active && styles.pillActive, pressed && { opacity: 0.7 }, style]}>
-      {icon ? <Icon name={icon} size={20} color={active ? colors.white : colors.ink} /> : null}
-      {label ? <Text style={[styles.pillText, active && { color: colors.white }, icon && { marginLeft: 8 }]}>{label}</Text> : null}
-    </Pressable>
+    <Tap onPress={onPress} scaleTo={0.94} style={[styles.pill, active && styles.pillActive, style]}>
+      {icon ? <Icon name={icon} size={18} color={active ? colors.white : colors.ink} /> : null}
+      {label ? (
+        <Text style={[styles.pillText, active && { color: colors.white }, icon && { marginLeft: 8 }]}>{label}</Text>
+      ) : null}
+    </Tap>
   );
 }
 
-export function Chips<T extends string>({ options, value, onChange }: { options: { key: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+export function Chips<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { key: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ paddingHorizontal: gutter, gap: 8 }}
+    >
       {options.map((o) => (
-        <Pill key={o.key} label={o.label} active={o.key === value} onPress={() => onChange(o.key)} style={{ paddingVertical: 9 }} />
+        <Pill key={o.key} label={o.label} active={o.key === value} onPress={() => onChange(o.key)} />
       ))}
     </ScrollView>
   );
 }
 
-/** Carte de liste : flacon a gauche, nom, maison, badges. */
-export function PerfumeRow({ p, right, onPress, compact }: { p: Perfume; right?: React.ReactNode; onPress?: () => void; compact?: boolean }) {
+/** Selecteur segmente avec un curseur qui glisse. */
+export function Segmented<T extends string | boolean>({
+  options,
+  value,
+  onChange,
+  style,
+}: {
+  options: { key: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const [w, setW] = useState(0);
+  const idx = Math.max(
+    0,
+    options.findIndex((o) => o.key === value),
+  );
+  const [x] = useState(() => new Animated.Value(idx));
+  useEffect(() => {
+    Animated.spring(x, {
+      toValue: idx,
+      friction: 9,
+      tension: 110,
+      useNativeDriver: NATIVE_DRIVER,
+    }).start();
+  }, [idx, x]);
+  const segW = w / options.length;
   return (
-    <Pressable
-      onPress={onPress ?? (() => router.push(`/parfum/${p.id}`))}
-      style={({ pressed }) => [styles.row, compact && styles.rowCompact, pressed && { opacity: 0.85 }]}
-    >
-      <View style={[styles.rowArt, compact && { width: 86, height: 104 }]}>
-        <PerfumeArt perfume={p} size={compact ? 88 : 118} photoSize={compact ? 100 : 124} />
-      </View>
-      <View style={styles.rowBody}>
-        <Text style={[styles.rowName, compact && { fontSize: 20, lineHeight: 24 }]} numberOfLines={2}>
-          {p.name}
-        </Text>
-        <Text style={styles.rowBrand} numberOfLines={2}>
-          {p.brand.toUpperCase()}
-        </Text>
-        <PerfumeBadges p={p} />
-      </View>
-      {right}
-    </Pressable>
+    <View style={[styles.seg, style]} onLayout={(e) => setW(e.nativeEvent.layout.width - 8)}>
+      {w > 0 ? (
+        <Animated.View
+          style={[
+            styles.segThumb,
+            {
+              width: segW,
+              transform: [
+                {
+                  translateX: x.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, segW],
+                  }),
+                },
+              ],
+            },
+          ]}
+        />
+      ) : null}
+      {options.map((o) => (
+        <Pressable
+          key={String(o.key)}
+          style={styles.segItem}
+          onPress={() => onChange(o.key)}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: o.key === value }}
+        >
+          <Text style={[styles.segText, o.key === value && styles.segTextActive]} numberOfLines={1}>
+            {o.label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
-export function NoteBubble({ note, size = 86, label = true, ring }: { note: NoteInfo; size?: number; label?: boolean; ring?: number }) {
+/** Carte de liste : photo a gauche, nom, maison, details, affinite. */
+export const PerfumeRow = memo(function PerfumeRow({
+  p,
+  right,
+  onPress,
+  compact,
+  affinity,
+  note,
+}: {
+  p: Perfume;
+  right?: React.ReactNode;
+  onPress?: () => void;
+  compact?: boolean;
+  affinity?: number;
+  /** Texte libre sous le nom (ex. raison d'une suggestion). */
+  note?: string;
+}) {
+  return (
+    <Tap
+      onPress={onPress ?? (() => router.push(`/parfum/${p.id}`))}
+      scaleTo={0.985}
+      style={[styles.row, compact && styles.rowCompact]}
+    >
+      <View style={[styles.rowArt, compact && styles.rowArtCompact]}>
+        <PerfumeArt perfume={p} size={compact ? 70 : 92} photoSize={compact ? 84 : 112} />
+      </View>
+      <View style={styles.rowBody}>
+        <Text style={[styles.rowName, compact && { fontSize: 17, lineHeight: 21 }]} numberOfLines={2}>
+          {p.name}
+        </Text>
+        <Text style={styles.rowBrand} numberOfLines={1}>
+          {p.brand}
+        </Text>
+        <PerfumeMeta p={p} style={{ marginTop: 6 }} />
+        {note ? (
+          <Text style={styles.rowNote} numberOfLines={2}>
+            {note}
+          </Text>
+        ) : null}
+        {affinity !== undefined ? <AffinityPill value={affinity} style={{ marginTop: 8 }} /> : null}
+      </View>
+      {right}
+    </Tap>
+  );
+});
+
+export function NoteBubble({
+  note,
+  size = 86,
+  label = true,
+  ring,
+}: {
+  note: NoteInfo;
+  size?: number;
+  label?: boolean;
+  ring?: number;
+}) {
   const lightBg = lightness(note.color) > 0.72;
   return (
     <View style={{ alignItems: 'center', width: size + 24 }}>
-      <View style={{ width: size + 10, height: size + 10, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: size + 10,
+          height: size + 10,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
         {ring !== undefined && (
           <Svg width={size + 10} height={size + 10} style={StyleSheet.absoluteFill}>
             <Path
               d={arcPath((size + 10) / 2, (size + 10) / 2, (size + 6) / 2, -90, -90 + 360 * ring)}
-              stroke="#BDBDBD"
-              strokeWidth={1.2}
+              stroke={colors.champagne}
+              strokeWidth={1.6}
               fill="none"
             />
           </Svg>
         )}
-        <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: note.color, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: fonts.sansMedium, fontSize: size * 0.3, color: '#FFFFFF', opacity: lightBg ? 0.92 : 1 }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: note.color,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: fonts.sansMedium,
+              fontSize: size * 0.3,
+              color: lightBg ? 'rgba(28,25,21,0.5)' : '#FFFFFF',
+            }}
+          >
             {note.name.slice(0, 1).toUpperCase()}
           </Text>
         </View>
@@ -206,25 +522,49 @@ export function Gauge({ label, value, left, right }: { label: string; value: num
   return (
     <View style={{ alignItems: 'center', width: w + 16 }}>
       <Svg width={w} height={r + 8}>
-        <Path d={arcPath(w / 2, r + 4, r, 180, 360)} stroke="#E2E2E0" strokeWidth={4} fill="none" />
-        <Path d={arcPath(w / 2, r + 4, r, 180, 180 + 180 * value)} stroke={colors.ink} strokeWidth={4} fill="none" strokeLinecap="round" />
+        <Path
+          d={arcPath(w / 2, r + 4, r, 180, 360)}
+          stroke={colors.surfaceAlt}
+          strokeWidth={5}
+          fill="none"
+          strokeLinecap="round"
+        />
+        <Path
+          d={arcPath(w / 2, r + 4, r, 180, 180 + 180 * value)}
+          stroke={colors.champagne}
+          strokeWidth={5}
+          fill="none"
+          strokeLinecap="round"
+        />
       </Svg>
-      <View style={{ position: 'absolute', top: 24, alignItems: 'center' }}>
+      <View style={{ position: 'absolute', top: 26, alignItems: 'center' }}>
         <Text style={styles.gaugeLabel}>{label}</Text>
         <Text style={styles.gaugeHint}>estimé</Text>
       </View>
       <View style={[styles.gaugeEnds, { width: w + 16 }]}>
-        <Text style={styles.gaugeEnd}>{left.toUpperCase()}</Text>
-        <Text style={styles.gaugeEnd}>{right.toUpperCase()}</Text>
+        <Text style={styles.gaugeEnd}>{left}</Text>
+        <Text style={styles.gaugeEnd}>{right}</Text>
       </View>
     </View>
   );
 }
 
-export function EmptyState({ icon, title, text, action }: { icon: IconName; title: string; text: string; action?: React.ReactNode }) {
+export function EmptyState({
+  icon,
+  title,
+  text,
+  action,
+}: {
+  icon: IconName;
+  title: string;
+  text: string;
+  action?: React.ReactNode;
+}) {
   return (
     <View style={styles.empty}>
-      <Icon name={icon} size={40} color={colors.faint} strokeWidth={1.1} />
+      <View style={styles.emptyIcon}>
+        <Icon name={icon} size={30} color={colors.champagne} strokeWidth={1.2} />
+      </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyText}>{text}</Text>
       {action}
@@ -233,47 +573,262 @@ export function EmptyState({ icon, title, text, action }: { icon: IconName; titl
 }
 
 export const styles = StyleSheet.create({
-  header: {
+  roundIcon: {
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...softShadow,
+  },
+  headerLarge: {
+    backgroundColor: colors.bg,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    paddingHorizontal: gutter,
+    paddingBottom: 10,
+  },
+  headerTitle: {
+    fontFamily: fonts.displayLight,
+    fontSize: 33,
+    lineHeight: 40,
+    color: colors.ink,
+    letterSpacing: -0.3,
+  },
+  headerSub: {
+    fontFamily: fonts.sans,
+    fontSize: 14,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingBottom: 4,
+  },
+  headerCompact: {
     backgroundColor: colors.bg,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
   },
-  headerSide: { width: 56 },
-  headerTitle: { flex: 1, textAlign: 'center', fontFamily: fonts.displayLight, fontSize: 26, color: colors.ink },
-  caps: { fontFamily: fonts.sans, fontSize: 13, letterSpacing: 1.6, color: colors.ink },
-  sectionTitle: { fontFamily: fonts.sansMedium, fontSize: 15, letterSpacing: 3, color: colors.ink },
-  sectionSub: { fontFamily: fonts.sansLight, fontSize: 13, letterSpacing: 2.5, color: colors.faint, marginTop: 4 },
-  badge: { backgroundColor: '#EFEFEF', paddingHorizontal: 8, height: 28, minWidth: 34, alignItems: 'center', justifyContent: 'center', marginRight: 6, marginTop: 6 },
-  badgeText: { fontFamily: fonts.sans, fontSize: 11, letterSpacing: 0.6, color: '#9A9A9A' },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 },
-  primary: { backgroundColor: colors.ink, paddingVertical: 17, paddingHorizontal: 34, alignItems: 'center', justifyContent: 'center' },
-  primaryLight: { backgroundColor: colors.white },
-  primaryText: { color: colors.white, fontFamily: fonts.sansMedium, letterSpacing: 2, fontSize: 14 },
+  headerSide: { width: 60 },
+  headerCompactTitle: {
+    flex: 1,
+    textAlign: 'center',
+    fontFamily: fonts.display,
+    fontSize: 18,
+    color: colors.ink,
+  },
+  caps: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 1.4,
+    color: colors.ink,
+    textTransform: 'uppercase',
+  },
+  section: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 14 },
+  sectionTitle: {
+    fontFamily: fonts.display,
+    fontSize: 21,
+    lineHeight: 26,
+    color: colors.ink,
+    letterSpacing: -0.1,
+  },
+  sectionSub: {
+    fontFamily: fonts.sans,
+    fontSize: 13.5,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  sectionAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingBottom: 3,
+  },
+  sectionActionText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 13.5,
+    color: colors.champagne,
+  },
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: radius.card,
+    ...softShadow,
+  },
+  badge: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    height: 26,
+    minWidth: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 6,
+    marginTop: 6,
+  },
+  badgeText: { fontFamily: fonts.sans, fontSize: 12, color: colors.inkSoft },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  metaText: {
+    flexShrink: 1,
+    fontFamily: fonts.sans,
+    fontSize: 12.5,
+    color: colors.muted,
+  },
+  affinity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'flex-start',
+    backgroundColor: colors.accentSoft,
+    borderRadius: radius.pill,
+    paddingLeft: 5,
+    paddingRight: 10,
+    paddingVertical: 4,
+  },
+  affinityText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 12.5,
+    color: '#8A6A3F',
+  },
+  primary: {
+    flexDirection: 'row',
+    gap: 10,
+    backgroundColor: colors.ink,
+    borderRadius: radius.button,
+    paddingVertical: 16,
+    paddingHorizontal: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryLight: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  primaryText: {
+    color: colors.white,
+    fontFamily: fonts.sansMedium,
+    letterSpacing: 0.3,
+    fontSize: 15.5,
+  },
   pill: {
-    backgroundColor: colors.white,
-    borderRadius: 999,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    backgroundColor: colors.card,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pillActive: { backgroundColor: colors.ink },
-  pillText: { fontFamily: fonts.sans, fontSize: 14, letterSpacing: 0.6, color: colors.ink },
-  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, padding: 14, marginBottom: 14 },
-  rowCompact: { marginBottom: 0, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
-  rowArt: { width: 112, height: 128, alignItems: 'center', justifyContent: 'center', backgroundColor: PHOTO_BG },
-  rowBody: { flex: 1, paddingLeft: 14 },
-  rowName: { fontFamily: fonts.display, fontSize: 23, lineHeight: 27, color: colors.ink },
-  rowBrand: { fontFamily: fonts.sans, fontSize: 12.5, letterSpacing: 0.8, color: '#7A7A7A', marginTop: 4 },
-  noteLabel: { fontFamily: fonts.sans, fontSize: 14, color: colors.ink, marginTop: 6, textAlign: 'center' },
+  pillActive: { backgroundColor: colors.ink, borderColor: colors.ink },
+  pillText: { fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
+  seg: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    padding: 4,
+  },
+  segThumb: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    left: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.ink,
+  },
+  segItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+  },
+  segText: { fontFamily: fonts.sans, fontSize: 14, color: colors.inkSoft },
+  segTextActive: { color: colors.white, fontFamily: fonts.sansMedium },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radius.card,
+    padding: 10,
+    marginBottom: 12,
+    ...softShadow,
+  },
+  rowCompact: { borderRadius: radius.tile + 2, marginBottom: 8, padding: 8 },
+  rowArt: {
+    width: 96,
+    height: 116,
+    borderRadius: radius.tile,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: PHOTO_BG,
+    overflow: 'hidden',
+  },
+  rowArtCompact: { width: 72, height: 88, borderRadius: 12 },
+  rowBody: { flex: 1, paddingLeft: 14, paddingRight: 4 },
+  rowName: {
+    fontFamily: fonts.display,
+    fontSize: 19,
+    lineHeight: 23,
+    color: colors.ink,
+  },
+  rowBrand: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11.5,
+    letterSpacing: 1.1,
+    color: colors.muted,
+    marginTop: 3,
+    textTransform: 'uppercase',
+  },
+  rowNote: {
+    fontFamily: fonts.sans,
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: colors.inkSoft,
+    marginTop: 6,
+  },
+  noteLabel: {
+    fontFamily: fonts.sans,
+    fontSize: 13.5,
+    color: colors.ink,
+    marginTop: 6,
+    textAlign: 'center',
+  },
   gaugeLabel: { fontFamily: fonts.display, fontSize: 16, color: colors.ink },
-  gaugeHint: { fontFamily: fonts.sansLight, fontSize: 11, color: colors.faint, letterSpacing: 1 },
-  gaugeEnds: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
-  gaugeEnd: { fontFamily: fonts.sans, fontSize: 10.5, letterSpacing: 1.2, color: colors.muted },
+  gaugeHint: { fontFamily: fonts.sans, fontSize: 11, color: colors.faint },
+  gaugeEnds: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  gaugeEnd: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted },
   empty: { alignItems: 'center', paddingHorizontal: 36, paddingVertical: 48 },
-  emptyTitle: { fontFamily: fonts.display, fontSize: 21, color: colors.ink, marginTop: 14, textAlign: 'center' },
-  emptyText: { fontFamily: fonts.sans, fontSize: 14, color: colors.muted, marginTop: 8, textAlign: 'center', lineHeight: 20 },
+  emptyIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: {
+    fontFamily: fonts.display,
+    fontSize: 21,
+    color: colors.ink,
+    marginTop: 16,
+    textAlign: 'center',
+  },
+  emptyText: {
+    fontFamily: fonts.sans,
+    fontSize: 14.5,
+    color: colors.muted,
+    marginTop: 8,
+    textAlign: 'center',
+    lineHeight: 21,
+  },
 });

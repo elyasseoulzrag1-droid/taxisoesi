@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Tap } from './motion';
 import type { NoteInfo } from '../lib/db';
 import { useStore } from '../lib/store';
 import { colors, fonts } from '../lib/theme';
@@ -13,11 +14,14 @@ export function cycleNote(name: string): void {
 }
 
 export function NoteChip({ note, onPress, removable }: { note: NoteInfo; onPress?: () => void; removable?: boolean }) {
-  const state = useStore((s) => (s.favNotes.includes(note.name) ? 'fav' : s.avoidNotes.includes(note.name) ? 'avoid' : null));
+  const state = useStore((s) =>
+    s.favNotes.includes(note.name) ? 'fav' : s.avoidNotes.includes(note.name) ? 'avoid' : null,
+  );
   return (
-    <Pressable
+    <Tap
       onPress={onPress ?? (() => cycleNote(note.name))}
-      style={({ pressed }) => [styles.chip, state === 'fav' && styles.fav, state === 'avoid' && styles.avoid, pressed && { opacity: 0.75 }]}
+      scaleTo={0.94}
+      style={[styles.chip, state === 'fav' && styles.fav, state === 'avoid' && styles.avoid]}
       accessibilityLabel={`${note.name}${state === 'fav' ? ', favorite' : state === 'avoid' ? ', à éviter' : ''}`}
     >
       {state === 'fav' && !removable ? (
@@ -27,16 +31,34 @@ export function NoteChip({ note, onPress, removable }: { note: NoteInfo; onPress
       ) : (
         <View style={[styles.dot, { backgroundColor: note.color }]} />
       )}
-      <Text style={[styles.text, state === 'fav' && { color: colors.white }, state === 'avoid' && styles.avoidText]}>{note.name}</Text>
-      {removable && <Icon name="close" size={12} color={state === 'fav' ? colors.white : state === 'avoid' ? colors.nopeStrong : colors.muted} />}
-    </Pressable>
+      <Text style={[styles.text, state === 'fav' && { color: colors.white }, state === 'avoid' && styles.avoidText]}>
+        {note.name}
+      </Text>
+      {removable && (
+        <Icon
+          name="close"
+          size={12}
+          color={state === 'fav' ? colors.white : state === 'avoid' ? colors.nopeStrong : colors.muted}
+        />
+      )}
+    </Tap>
   );
 }
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
   fav: { backgroundColor: colors.ink, borderColor: colors.ink },
-  avoid: { backgroundColor: '#F7E1E1', borderColor: '#EBC2C2' },
+  avoid: { backgroundColor: colors.nope, borderColor: colors.nope },
   dot: { width: 10, height: 10, borderRadius: 5 },
   text: { fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
   avoidText: { color: colors.nopeStrong, textDecorationLine: 'line-through' },
