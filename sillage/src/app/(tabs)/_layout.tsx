@@ -38,22 +38,6 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
           });
           if (!focused && !ev.defaultPrevented) navigateToTab(route.key);
         };
-        if (tab.name === 'index') {
-          return (
-            <Tap
-              key={route.key}
-              onPress={onPress}
-              scaleTo={0.9}
-              style={styles.item}
-              accessibilityRole="tab"
-              accessibilityLabel={tab.label}
-            >
-              <View style={[styles.center, focused && styles.centerActive]}>
-                <Icon name="fan" size={28} color={colors.white} strokeWidth={1.4} />
-              </View>
-            </Tap>
-          );
-        }
         const color = focused ? colors.ink : colors.muted;
         return (
           <Tap
@@ -66,12 +50,12 @@ function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
           >
             <Icon
               name={focused && tab.iconActive ? tab.iconActive : tab.icon}
-              size={24}
+              size={tab.name === 'index' ? 30 : 23}
               color={color}
-              strokeWidth={focused ? 1.9 : 1.4}
+              strokeWidth={focused ? 1.6 : 1.2}
             />
-            <Text style={[styles.label, { color }, focused && { fontFamily: fonts.sansMedium }]}>{tab.label}</Text>
-            <View style={[styles.dot, focused && { backgroundColor: colors.champagne }]} />
+            <Text style={[styles.label, { color }]}>{tab.label}</Text>
+            <View style={[styles.mark, focused && { backgroundColor: colors.ink }]} />
           </Tap>
         );
       })}
@@ -114,28 +98,16 @@ const styles = StyleSheet.create({
   },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 54 },
   label: {
-    fontFamily: fonts.sans,
-    fontSize: 10.5,
-    marginTop: 3,
-    letterSpacing: 0.2,
+    fontFamily: fonts.sansMedium,
+    fontSize: 8.5,
+    marginTop: 5,
+    letterSpacing: 1.3,
+    textTransform: 'uppercase',
   },
-  dot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    marginTop: 3,
+  mark: {
+    width: 16,
+    height: 1.5,
+    marginTop: 5,
     backgroundColor: 'transparent',
   },
-  center: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.inkSoft,
-    marginTop: -14,
-    borderWidth: 4,
-    borderColor: colors.card,
-  },
-  centerActive: { backgroundColor: colors.ink },
 });

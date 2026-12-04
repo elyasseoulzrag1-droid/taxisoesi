@@ -434,8 +434,7 @@ const styles = StyleSheet.create({
   sheetArt: {
     width: 64,
     height: 76,
-    borderRadius: 12,
-    backgroundColor: '#F5F1EB',
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

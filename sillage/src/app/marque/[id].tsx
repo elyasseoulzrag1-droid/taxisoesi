@@ -93,8 +93,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   hero: {
     alignItems: 'center',
-    backgroundColor: colors.accentSoft,
-    borderRadius: 22,
+    backgroundColor: colors.surface,
+    borderRadius: 0,
     marginHorizontal: 20,
     paddingTop: 24,
     paddingBottom: 22,

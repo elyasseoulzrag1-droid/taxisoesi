@@ -180,6 +180,8 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 26,
     backgroundColor: colors.ink,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
     ...shadow,
@@ -210,7 +212,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 2.2,
     textTransform: 'uppercase',
-    color: colors.champagne,
+    color: colors.onDarkMuted,
   },
   teaserText: {
     fontFamily: fonts.display,

@@ -686,7 +686,7 @@ const styles = StyleSheet.create({
   scentCard: {
     flex: 1,
     backgroundColor: colors.card,
-    borderRadius: 28,
+    borderRadius: 0,
     overflow: 'hidden',
     ...softShadow,
   },

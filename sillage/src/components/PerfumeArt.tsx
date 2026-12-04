@@ -2,8 +2,7 @@ import React, { useState } from 'react';
 import { Animated, Image, Platform, View } from 'react-native';
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 import type { Perfume } from '../lib/db';
-import { hasPhoto, markPhotoBroken, photosAreCut, usePhoto } from '../lib/photos';
-import { tint } from '../lib/theme';
+import { markPhotoBroken, photosAreCut, usePhoto } from '../lib/photos';
 import { Bottle } from './Bottle';
 
 type Art = Pick<Perfume, 'brand' | 'name' | 'color'> & { id?: number };
@@ -15,13 +14,16 @@ const PHOTO_GRADIENT: [string, string] = ['transparent', 'transparent'];
 /** Ratio des photos (cadre 3:4). */
 const PHOTO_RATIO = 0.75;
 
-/** Fond d'une vignette : aucun pour une photo, teinte du parfum pour l'illustration. */
-export function artBg(p: Art, amount: number): string {
-  return hasPhoto(p.id) ? PHOTO_BG : tint(p.color, amount);
+/**
+ * Fond d'une vignette : aucun. Photos detourees et flacons dessines sont poses directement sur la page ;
+ * les parametres restent pour les ecrans qui voudraient un jour une teinte.
+ */
+export function artBg(_p: Art, _amount: number): string {
+  return PHOTO_BG;
 }
 
-export function artGradient(p: Art, top: number, bottom: number): [string, string] {
-  return hasPhoto(p.id) ? PHOTO_GRADIENT : [tint(p.color, top), tint(p.color, bottom)];
+export function artGradient(_p: Art, _top: number, _bottom: number): [string, string] {
+  return PHOTO_GRADIENT;
 }
 
 /**
@@ -84,9 +86,9 @@ function Ground({ width, height }: { width: number; height: number }) {
     >
       <Defs>
         <RadialGradient id="ground" cx="50%" cy="50%" rx="50%" ry="50%">
-          <Stop offset="0" stopColor="#1C1915" stopOpacity={0.22} />
-          <Stop offset="0.55" stopColor="#1C1915" stopOpacity={0.08} />
-          <Stop offset="1" stopColor="#1C1915" stopOpacity={0} />
+          <Stop offset="0" stopColor="#000000" stopOpacity={0.22} />
+          <Stop offset="0.55" stopColor="#000000" stopOpacity={0.08} />
+          <Stop offset="1" stopColor="#000000" stopOpacity={0} />
         </RadialGradient>
       </Defs>
       <Ellipse cx={gw / 2} cy={gh / 2} rx={gw / 2} ry={gh / 2} fill="url(#ground)" />

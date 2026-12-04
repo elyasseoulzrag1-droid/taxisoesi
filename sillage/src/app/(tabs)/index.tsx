@@ -15,11 +15,8 @@ import { computeReco, currentInput } from '../../lib/hooks';
 import { tierBadge } from '../../lib/niche';
 import { affinityPct, buildDeck, type PersonalWhy, whyForMe, whyText } from '../../lib/reco';
 import { type Status, useStore } from '../../lib/store';
-import { colors, fonts, gutter, lightness, radius, shadow, softShadow, tint } from '../../lib/theme';
+import { colors, fonts, gutter, radius, shadow, softShadow } from '../../lib/theme';
 import { haptic } from '../../lib/util';
-
-/** Texte lisible sur la couleur d'une note. */
-const noteInk = (c: string) => (lightness(c) > 0.62 ? colors.ink : colors.white);
 
 interface Card {
   id: number;
@@ -396,14 +393,10 @@ const DiscoverCard = memo(function DiscoverCard({
         </View>
         <View style={styles.notes}>
           {notes.map((n) => (
-            <View
-              key={n.id}
-              style={[styles.note, { backgroundColor: liked.has(n.id) ? n.color : tint(n.color, 0.78) }]}
-            >
-              {liked.has(n.id) ? (
-                <Icon name="heartFill" size={10} color={noteInk(n.color)} strokeWidth={1.4} />
-              ) : null}
-              <Text style={[styles.noteText, liked.has(n.id) && { color: noteInk(n.color) }]}>{n.name}</Text>
+            <View key={n.id} style={[styles.note, liked.has(n.id) && styles.noteLiked]}>
+              <View style={[styles.noteDot, { backgroundColor: n.color }]} />
+              <Text style={styles.noteText}>{n.name}</Text>
+              {liked.has(n.id) ? <Icon name="heartFill" size={9} color={colors.ink} strokeWidth={1.4} /> : null}
             </View>
           ))}
         </View>
@@ -586,10 +579,13 @@ const styles = StyleSheet.create({
   note: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    borderRadius: radius.button,
+    gap: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.faint,
     paddingHorizontal: 9,
     paddingVertical: 5,
   },
+  noteLiked: { borderColor: colors.ink },
+  noteDot: { width: 7, height: 7, borderRadius: 4 },
   noteText: { fontFamily: fonts.sans, fontSize: 12, color: colors.ink },
 });

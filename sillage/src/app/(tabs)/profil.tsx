@@ -139,12 +139,11 @@ export default function Profil() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: 40 }}>
       <LinearGradient
-        colors={[tint(c1, 0.45), tint(c2, 0.78), colors.bg]}
-        locations={[0, 0.62, 1]}
+        colors={[colors.bg, colors.bg]}
         style={[styles.hero, { paddingTop: insets.top + 14 }]}
       >
         <View style={styles.heroTop}>
-          <LinearGradient colors={[colors.ink, '#4A3B2C']} style={styles.avatar}>
+          <LinearGradient colors={[colors.ink, colors.ink]} style={styles.avatar}>
             {firstName ? (
               <Text style={styles.avatarText}>{initials(firstName)}</Text>
             ) : (
@@ -190,7 +189,11 @@ export default function Profil() {
           <RoundIcon icon="gear" onPress={() => router.push('/preferences')} label="Préférences" />
         </View>
 
-        <Text style={styles.kicker}>Mon portrait olfactif</Text>
+        <View style={styles.kickerRow}>
+          <View style={[styles.kickerDot, { backgroundColor: c1 }]} />
+          <View style={[styles.kickerDot, { backgroundColor: c2, marginLeft: -3 }]} />
+          <Text style={[styles.kicker, { marginTop: 0, marginLeft: 8 }]}>Mon portrait olfactif</Text>
+        </View>
         <Text style={styles.persona}>{persona.title}</Text>
         <Text style={styles.tagline}>{persona.tagline}</Text>
 
@@ -275,7 +278,7 @@ export default function Profil() {
         </SectionTitle>
         {signature ? (
           <Tap onPress={() => router.push(`/parfum/${signature.id}`)} scaleTo={0.98}>
-            <LinearGradient colors={[colors.dark, '#3A2F25']} style={styles.signature}>
+            <LinearGradient colors={[colors.dark, colors.dark]} style={styles.signature}>
               <View style={[styles.signatureArt, photosAreCut() && styles.signatureArtBare]}>
                 <PerfumeArt perfume={signature} size={120} photoSize={150} />
               </View>
@@ -542,8 +545,6 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 3,
-    borderColor: 'rgba(255,255,255,0.7)',
   },
   avatarText: {
     fontFamily: fonts.sansMedium,
@@ -578,24 +579,24 @@ const styles = StyleSheet.create({
   levelChip: {
     alignSelf: 'flex-start',
     marginTop: 6,
-    backgroundColor: 'rgba(255,255,255,0.65)',
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
   },
   levelText: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    color: colors.inkSoft,
+    fontSize: 10.5,
+    letterSpacing: 1.8,
+    textTransform: 'uppercase',
+    color: colors.muted,
   },
   kicker: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
-    letterSpacing: 1.6,
-    color: colors.inkSoft,
+    fontSize: 11,
+    letterSpacing: 2.4,
+    color: colors.muted,
     textTransform: 'uppercase',
-    marginTop: 28,
+    marginTop: 34,
   },
+  kickerRow: { flexDirection: 'row', alignItems: 'center', marginTop: 34 },
+  kickerDot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: colors.bg },
   persona: {
     fontFamily: fonts.displayLight,
     fontSize: 38,
@@ -612,12 +613,11 @@ const styles = StyleSheet.create({
   },
   progressWrap: { marginTop: 18 },
   progressTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.6)',
+    height: 1.5,
+    backgroundColor: colors.line,
     overflow: 'hidden',
   },
-  progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.ink },
+  progressFill: { height: 1.5, backgroundColor: colors.ink },
   progressText: {
     fontFamily: fonts.sans,
     fontSize: 12.5,
@@ -626,24 +626,24 @@ const styles = StyleSheet.create({
   },
   stats: {
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: gutter,
-    marginTop: -6,
+    marginHorizontal: gutter,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
   },
   stat: {
     flex: 1,
-    backgroundColor: colors.card,
-    borderRadius: radius.tile,
-    paddingVertical: 12,
+    paddingVertical: 16,
     alignItems: 'center',
-    ...softShadow,
   },
   statN: { fontFamily: fonts.displayLight, fontSize: 24, color: colors.ink },
   statLabel: {
-    fontFamily: fonts.sans,
-    fontSize: 11,
+    fontFamily: fonts.sansMedium,
+    fontSize: 9,
+    letterSpacing: 1.3,
+    textTransform: 'uppercase',
     color: colors.muted,
-    marginTop: 1,
+    marginTop: 4,
   },
   block: { paddingHorizontal: gutter, marginTop: 30 },
   cardPad: { padding: 18 },
@@ -706,7 +706,7 @@ const styles = StyleSheet.create({
     width: 116,
     height: 150,
     borderRadius: radius.tile,
-    backgroundColor: '#F5F1EB',
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -716,8 +716,8 @@ const styles = StyleSheet.create({
   signatureKicker: {
     fontFamily: fonts.sansMedium,
     fontSize: 11,
-    letterSpacing: 1.4,
-    color: colors.champagne,
+    letterSpacing: 1.8,
+    color: colors.onDarkMuted,
     textTransform: 'uppercase',
   },
   signatureName: {

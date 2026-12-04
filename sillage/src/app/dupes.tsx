@@ -161,6 +161,14 @@ function DupeRow({ d, original }: { d: Dupe; original: Perfume }) {
           <View style={[styles.fill, { width: `${value}%` }]} />
         </View>
         <View style={styles.tags}>
+          {d.cmp.known ? (
+            <View style={[styles.tag, styles.knownTag]}>
+              <Icon name="check" size={11} color={colors.white} strokeWidth={2} />
+              <Text style={[styles.tagText, { color: colors.white }]}>
+                {d.cmp.known.level === 'high' ? 'Dupe reconnu' : 'Souvent comparé'}
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.tag}>
             <Text style={styles.tagText}>{tier ? TIER_LABEL[tier] : 'Prix ?'}</Text>
           </View>
@@ -179,8 +187,7 @@ function DupeRow({ d, original }: { d: Dupe; original: Perfume }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   hero: {
-    backgroundColor: colors.accentSoft,
-    borderRadius: radius.card,
+    backgroundColor: colors.surface,
     marginHorizontal: gutter,
     marginTop: 4,
     padding: 20,
@@ -313,11 +320,14 @@ const styles = StyleSheet.create({
   fill: { height: 4, borderRadius: 2, backgroundColor: colors.champagne },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    paddingHorizontal: 9,
+    paddingHorizontal: 8,
     paddingVertical: 4,
   },
+  knownTag: { backgroundColor: colors.ink },
   saveTag: { backgroundColor: tint(colors.likeStrong, 0.86) },
   tagText: {
     fontFamily: fonts.sansMedium,

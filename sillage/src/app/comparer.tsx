@@ -25,10 +25,10 @@ const USAGE: Record<string, string> = {
 };
 
 function level(x: number): string {
-  if (x >= 0.82) return 'Jumeaux olfactifs';
-  if (x >= 0.68) return 'Très proches';
-  if (x >= 0.5) return 'Air de famille';
-  if (x >= 0.32) return 'Quelques points communs';
+  if (x >= 0.9) return 'Jumeaux olfactifs';
+  if (x >= 0.78) return 'Très proches';
+  if (x >= 0.6) return 'Air de famille';
+  if (x >= 0.38) return 'Quelques points communs';
   return 'Très différents';
 }
 
@@ -192,6 +192,13 @@ function Result({ a, b, cmp }: { a: Perfume; b: Perfume; cmp: ReturnType<typeof 
           <Text style={styles.scoreCaps}>de ressemblance</Text>
         </View>
         <Text style={styles.level}>{level(cmp.total)}</Text>
+        {cmp.known ? (
+          <Text style={styles.known}>
+            {cmp.known.level === 'high'
+              ? `${db.perfumes[cmp.known.dupe].name} est un dupe reconnu de ${db.perfumes[cmp.known.original].name}`
+              : `Souvent cité comme alternative à ${db.perfumes[cmp.known.original].name}`}
+          </Text>
+        ) : null}
       </View>
 
       <View style={styles.card}>
@@ -371,6 +378,16 @@ const styles = StyleSheet.create({
     fontSize: 21,
     color: colors.ink,
     marginTop: 8,
+  },
+  known: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 10.5,
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
+    color: colors.muted,
+    textAlign: 'center',
+    marginTop: 8,
+    paddingHorizontal: 24,
   },
   card: {
     backgroundColor: colors.card,

@@ -50,9 +50,10 @@ Nom provisoire, facile à changer dans `app.json`.
   notes signature, rythme (saisons, moments, sillage, tenue), maisons préférées, aperçu de l'étagère
   et prochain coup de cœur.
 
-Interface : palette chaude (ivoire, encre, champagne) avec les vraies couleurs des notes, des accords
-et des familles, esprit maison de luxe (titres en petites capitales espacées, chiffres fins), typographie
-Jost. Le layering a sa propre charte noir et blanc (panneau noir en arches). Transitions douces entre
+Interface : noir et blanc de maison de parfum (blanc pur, gris perle, noir profond, angles vifs, filets
+fins, onglets soulignés, titres en petites capitales espacées, chiffres fins, typographie Jost). La couleur
+est réservée aux matières : pastilles des notes, barres des accords, familles, jus des flacons dessinés
+et photos. Le layering garde son panneau noir en arches. Transitions douces entre
 les écrans et réponse au toucher sur chaque bouton. Les calculs de recommandation
 passent après l'animation pour que l'app reste fluide.
 
@@ -204,10 +205,20 @@ Le code est dans `src/lib/reco.ts`. Les accords Fragrantica comptent fortement d
 
 ## Comment marchent les nouveaux outils
 
-- **Ressemblance** (`src/lib/compare.ts`) : notes communes (exactes et par famille de notes), accords et
-  profil sur 8 axes, évolution étage par étage (tête, cœur, fond), tenue et sillage estimés.
-  Les dupes connus sortent en tête (Club de Nuit Untold pour Baccarat Rouge 540, Club de Nuit Intense
-  pour Aventus…).
+- **Ressemblance** (`src/lib/compare.ts`) : accords votés par les membres (pondérés par leur intensité,
+  deux accords voisins comme vanillé et sucré comptent en partie), notes communes pondérées par les notes
+  dominantes (avec les matières voisines : ambroxan et bois ambré, les différents muscs, rose et eau de
+  rose…), profil sur 8 axes, évolution étage par étage, tenue et sillage. L'échelle est étalonnée sur des
+  paires connues : les vrais dupes montent vers 90 à 98 %, les parfums de la même veine vers 60 à 80 %,
+  les parfums sans rapport restent sous 40 %. Sous 55 %, une alternative n'est plus proposée.
+- **Dupes vérifiés** (`src/data/dupes_known.json`, `src/lib/dupesKnown.ts`) : 161 paires recoupées sur
+  plusieurs sources (comparatifs, listes « inspiré de », forums de clones), classées « dupe reconnu »
+  (Club de Nuit Untold pour Baccarat Rouge 540, Club de Nuit Intense pour Aventus, Kismet Angel pour
+  Angels' Share…) ou « souvent comparé ». Ils sortent en tête des dupes avec leur badge. Les faux dupes
+  courants (Ariana Grande Cloud pour Baccarat Rouge 540, par exemple) ont été écartés. Les sources de
+  chaque paire sont dans `scripts/dupes_sources.json`.
+- **Affinité** (`src/lib/reco.ts`) : le pourcentage est étalonné sur vos propres scores, du meilleur
+  parfum du catalogue (vers 98 %) au parfum médian (50 %).
 - **Sommelier** (`src/lib/sommelier.ts`) : reconnaissance de mots-clés (familles, ambiances comme
   « sensuel » ou « élégant », près de 300 notes, négations comme « sans patchouli », saison, moment,
   sillage, tenue, budget, nouveautés, maison citée, « comme tel parfum »). Toutes les notes citées sont
@@ -243,7 +254,10 @@ scripts/           construction de la base, association des photos, icône, vers
 ## Pistes pour la suite
 
 - Comptes utilisateurs et synchronisation entre appareils (par exemple avec Supabase).
-- Héberger les photos soi-même et trouver une source pour les 31 % de parfums qui n'en ont pas.
+- Héberger les photos soi-même et trouver une source sous licence pour les parfums qui n'en ont pas
+  (les jeux de données ouverts trouvés n'ont pas d'images ; les photos Fragrantica et des marques sont
+  protégées). En attendant, ces parfums ont un flacon dessiné : verre clair, jus teinté par leurs notes,
+  bouchon et étiquette propres à chaque maison.
 - Ajout manuel d'un parfum absent de la base.
 - Prix réels et disponibilité (nécessite une source de données marchande, à la place des gammes estimées).
 - Version Premium (par exemple achat unique) : nécessite un « development build » Expo et les achats

@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { memo } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { Perfume } from '../lib/db';
-import { colors, fonts, gutter, radius } from '../lib/theme';
+import { colors, fonts, gutter } from '../lib/theme';
 import { Icon } from './Icon';
 import { FadeIn, Tap } from './motion';
 import { PerfumeArt } from './PerfumeArt';
@@ -17,11 +17,11 @@ export interface ShelfGroup {
  * Couleur du mur. Chaque emplacement est peint de la meme teinte : le blanc des photos
  * s'y fond (mode « multiply ») meme pendant les animations, qui isolent le rendu.
  */
-const WALL = '#EEE5D8';
-/** Chene clair : dessus, chant, ombre portee. */
-const PLANK_TOP: [string, string] = ['#E6CFAB', '#D6B78E'];
-const PLANK_FRONT: [string, string] = ['#C49C6C', '#A67C4F'];
-const PLANK_SHADOW: [string, string] = ['rgba(92,64,36,0.20)', 'rgba(92,64,36,0)'];
+const WALL = '#F2F2F2';
+/** Laque noire : dessus clair, chant noir, ombre portee. */
+const PLANK_TOP: [string, string] = ['#FFFFFF', '#E4E4E4'];
+const PLANK_FRONT: [string, string] = ['#262626', '#0E0E0E'];
+const PLANK_SHADOW: [string, string] = ['rgba(0,0,0,0.16)', 'rgba(0,0,0,0)'];
 const BRASS: [string, string] = ['#F0DDB2', '#C9A263'];
 
 function chunk<T>(list: T[], n: number): T[][] {
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
   wall: {
     alignSelf: 'center',
     backgroundColor: WALL,
-    borderRadius: radius.card + 4,
+    borderRadius: 0,
     paddingHorizontal: 14,
     paddingTop: 8,
     paddingBottom: 16,
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
     bottom: 2,
     height: 9,
     borderRadius: 999,
-    backgroundColor: 'rgba(70,48,26,0.16)',
+    backgroundColor: 'rgba(0,0,0,0.14)',
   },
   badge: {
     position: 'absolute',

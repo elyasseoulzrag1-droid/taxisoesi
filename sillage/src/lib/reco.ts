@@ -1,3 +1,4 @@
+import { compare } from './compare';
 import { AXES, type Db, findNote, N_AXES, type Perfume, traitsOf } from './db';
 import { isKnown, isNiche, isWearable } from './niche';
 import { hasPhoto } from './photos';
@@ -174,14 +175,55 @@ export function scoreAll(db: Db, profile: Profile): Float32Array {
     }
     out[i] = Math.min(1, score);
   }
+  calibrate(db, out, profile);
   return out;
+}
+
+/**
+ * Etalonnage de l'affinite affichee sur la distribution des scores du profil :
+ * le meilleur parfum du catalogue frole 98 %, le top 1 % depasse 84 %, la moitie du catalogue est sous 50 %.
+ */
+let calib: [number, number][] = [
+  [0, 0.05],
+  [1, 0.99],
+];
+
+function calibrate(db: Db, scores: Float32Array, profile: Profile): void {
+  const pool: number[] = [];
+  for (let i = 0; i < scores.length; i++) {
+    const p = db.perfumes[i];
+    if (p.hidden || p.duplicate || profile.rated.has(i) || !isKnown(p)) continue;
+    pool.push(scores[i]);
+  }
+  if (pool.length < 200) return;
+  const sorted = Float32Array.from(pool).sort();
+  const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+  const anchors: [number, number][] = [
+    [0, 0.05],
+    [at(0.5), 0.5],
+    [at(0.9), 0.7],
+    [at(0.99), 0.84],
+    [sorted[sorted.length - 30], 0.91],
+    [sorted[sorted.length - 1], 0.98],
+    [Math.max(1, sorted[sorted.length - 1] + 0.01), 0.99],
+  ];
+  // Points strictement croissants
+  calib = anchors.filter((a, k) => k === 0 || a[0] > anchors[k - 1][0]);
 }
 
 /** Affinite affichee en pourcentage. */
 export function affinityPct(raw: number): number {
   const x = Math.max(0, Math.min(1, raw));
-  return Math.round(20 + 79 * Math.pow(x, 1.6));
+  for (let k = 1; k < calib.length; k++) {
+    const [x1, y1] = calib[k];
+    if (x <= x1) {
+      const [x0, y0] = calib[k - 1];
+      return Math.round(100 * (y0 + ((x - x0) / (x1 - x0 || 1)) * (y1 - y0)));
+    }
+  }
+  return Math.round(100 * calib[calib.length - 1][1]);
 }
+
 
 export { isWearable };
 
@@ -265,8 +307,8 @@ export function buildDeck(
   return deck;
 }
 
-/** Parfums les plus proches d'un parfum donne. */
-export function similar(db: Db, id: number, count = 10): number[] {
+/** Parfums les plus proches d'un parfum donne, avec leur ressemblance (0..1). */
+export function similar(db: Db, id: number, count = 10): { id: number; sim: number }[] {
   const p = db.perfumes[id];
   const mask = new Uint8Array(db.notes.length);
   for (const nid of p.notes) mask[nid] = 1;
@@ -276,17 +318,14 @@ export function similar(db: Db, id: number, count = 10): number[] {
   pn = Math.sqrt(pn);
   const firstWord = p.name.split(' ')[0].toLowerCase();
 
-  const scored: { i: number; s: number }[] = [];
+  // Pre-selection rapide (profil et notes communes), puis comparaison complete sur les meilleurs
+  const pre: { i: number; s: number }[] = [];
   for (let i = 0; i < db.perfumes.length; i++) {
     if (i === id) continue;
     const q = db.perfumes[i];
     if (q.brandId === p.brandId && q.name.split(' ')[0].toLowerCase() === firstWord) continue;
     // « Dans le meme esprit » : la selection niche passe devant, jamais de produits derives
-    if (q.hidden || q.tier === 5 || !q.frag) continue;
-    let inter = 0;
-    for (const nid of q.notes) inter += mask[nid];
-    if (inter === 0) continue;
-    const jac = inter / (p.notes.length + q.notes.length - inter);
+    if (q.hidden || q.duplicate || q.tier === 5 || !q.frag) continue;
     let d = 0;
     let qn = 0;
     for (let a = 0; a < N_AXES; a++) {
@@ -295,26 +334,37 @@ export function similar(db: Db, id: number, count = 10): number[] {
       qn += v * v;
     }
     const cos = d / (pn * Math.sqrt(qn) || 1);
+    if (cos < 0.8) continue;
+    let inter = 0;
+    for (const nid of q.notes) inter += mask[nid];
+    if (inter === 0 && cos < 0.93) continue;
+    pre.push({ i, s: cos + inter / Math.sqrt(p.notes.length * q.notes.length) });
+  }
+  pre.sort((a, b) => b.s - a.s);
+
+  const scored: { i: number; sim: number; s: number }[] = [];
+  for (const { i } of pre.slice(0, 260)) {
+    const q = db.perfumes[i];
+    const sim = compare(db, p, q).total;
+    if (sim < 0.5) continue;
     const s =
-      0.5 * cos +
-      0.5 * jac +
-      (q.famIdx === p.famIdx ? 0.04 : 0) +
-      (q.tier <= 1 ? 0.08 : q.tier >= 3 ? -0.08 : 0) +
-      Math.min(0.04, Math.log10(1 + q.frag.votes) / 80);
-    scored.push({ i, s });
+      sim +
+      (q.tier === 0 ? 0.06 : q.tier === 1 ? 0.04 : q.tier >= 3 ? -0.08 : 0) +
+      Math.min(0.03, Math.log10(1 + q.frag!.votes) / 120);
+    scored.push({ i, sim, s });
   }
   scored.sort((a, b) => b.s - a.s);
-  const out: number[] = [];
+  const out: { id: number; sim: number }[] = [];
   const perBrand = new Map<number, number>();
-  for (const { i } of scored) {
+  for (const { i, sim } of scored) {
     const b = db.perfumes[i].brandId;
     const c = perBrand.get(b) ?? 0;
     if (c >= 2) continue;
     perBrand.set(b, c + 1);
-    out.push(i);
+    out.push({ id: i, sim });
     if (out.length >= count) break;
   }
-  return out;
+  return out.sort((a, b) => b.sim - a.sim);
 }
 
 const FACETS: { label: string; color: string }[] = [

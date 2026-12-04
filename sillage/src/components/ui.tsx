@@ -230,20 +230,22 @@ export function AffinityPill({
   value,
   onDark,
   style,
+  label = 'Affinité',
 }: {
   value: number;
   onDark?: boolean;
   style?: StyleProp<ViewStyle>;
+  label?: string;
 }) {
   const v = Math.max(0, Math.min(100, Math.round(value)));
   const ink = onDark ? colors.white : colors.ink;
   return (
-    <View style={[styles.affinity, style]} accessibilityLabel={`${v} % d'affinité`}>
+    <View style={[styles.affinity, style]} accessibilityLabel={`${v} % ${label.toLowerCase()}`}>
       <Text style={[styles.affinityText, { color: ink }]}>{v} %</Text>
       <View style={[styles.affinityTrack, onDark && { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
         <View style={[styles.affinityFill, { width: `${v}%`, backgroundColor: onDark ? colors.white : colors.champagne }]} />
       </View>
-      <Text style={[styles.affinityLabel, onDark && { color: colors.onDarkMuted }]}>Affinité</Text>
+      <Text style={[styles.affinityLabel, onDark && { color: colors.onDarkMuted }]}>{label}</Text>
     </View>
   );
 }
@@ -636,8 +638,10 @@ export const styles = StyleSheet.create({
   },
   sectionActionText: {
     fontFamily: fonts.sansMedium,
-    fontSize: 13.5,
-    color: colors.champagne,
+    fontSize: 11,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    color: colors.ink,
   },
   card: {
     backgroundColor: colors.card,
@@ -646,7 +650,7 @@ export const styles = StyleSheet.create({
   },
   badge: {
     backgroundColor: colors.surface,
-    borderRadius: radius.pill,
+    borderRadius: 0,
     paddingHorizontal: 10,
     height: 26,
     minWidth: 30,
@@ -708,50 +712,60 @@ export const styles = StyleSheet.create({
   },
   pill: {
     backgroundColor: colors.card,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingHorizontal: 16,
+    borderRadius: 0,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.faint,
+    paddingHorizontal: 15,
     paddingVertical: 9,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
   pillActive: { backgroundColor: colors.ink, borderColor: colors.ink },
-  pillText: { fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
+  pillText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    color: colors.ink,
+  },
   seg: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    padding: 4,
+    paddingHorizontal: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.faint,
   },
   segThumb: {
     position: 'absolute',
-    top: 4,
-    bottom: 4,
+    height: 1.5,
+    bottom: -1,
     left: 4,
-    borderRadius: radius.pill,
     backgroundColor: colors.ink,
   },
   segItem: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 9,
+    paddingVertical: 12,
     paddingHorizontal: 10,
   },
-  segText: { fontFamily: fonts.sans, fontSize: 14, color: colors.inkSoft },
-  segTextActive: { color: colors.white, fontFamily: fonts.sansMedium },
+  segText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 1.8,
+    textTransform: 'uppercase',
+    color: colors.muted,
+  },
+  segTextActive: { color: colors.ink },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.card,
-    borderRadius: radius.card,
-    padding: 10,
-    marginBottom: 12,
-    ...softShadow,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
   },
-  rowCompact: { borderRadius: radius.tile + 2, marginBottom: 8, padding: 8 },
+  rowCompact: { paddingVertical: 10 },
   rowArt: {
     width: 96,
     height: 116,
@@ -761,18 +775,18 @@ export const styles = StyleSheet.create({
     backgroundColor: PHOTO_BG,
     overflow: 'hidden',
   },
-  rowArtCompact: { width: 72, height: 88, borderRadius: 12 },
+  rowArtCompact: { width: 72, height: 88 },
   rowBody: { flex: 1, paddingLeft: 14, paddingRight: 4 },
   rowName: {
-    fontFamily: fonts.display,
-    fontSize: 19,
-    lineHeight: 23,
+    fontFamily: fonts.displayLight,
+    fontSize: 21,
+    lineHeight: 25,
     color: colors.ink,
   },
   rowBrand: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
-    letterSpacing: 1.1,
+    fontSize: 10.5,
+    letterSpacing: 1.6,
     color: colors.muted,
     marginTop: 3,
     textTransform: 'uppercase',

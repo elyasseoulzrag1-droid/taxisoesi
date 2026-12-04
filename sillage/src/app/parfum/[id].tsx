@@ -24,6 +24,7 @@ import { descriptionOf, fragranticaUrl, getDb, type Perfume, traitsOf, vecOf } f
 import { TIER_LABEL, TIER_RANGE, tierOf } from '../../lib/prices';
 import { useReco } from '../../lib/hooks';
 import { isNiche } from '../../lib/niche';
+import { simPct } from '../../lib/compare';
 import { affinityPct, similar } from '../../lib/reco';
 import { type Status, useStore } from '../../lib/store';
 import { colors, fonts, gutter, lightness, radius, shadow, softShadow } from '../../lib/theme';
@@ -330,10 +331,10 @@ function PerfumeDetail({ p }: { p: Perfume }) {
             <FlatList
               horizontal
               data={sims}
-              keyExtractor={(i) => String(i)}
+              keyExtractor={(i) => String(i.id)}
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ paddingHorizontal: gutter, gap: 12 }}
-              renderItem={({ item }) => <SimilarCard p={db.perfumes[item]} affinity={affinityPct(scores[item])} />}
+              renderItem={({ item }) => <SimilarCard p={db.perfumes[item.id]} sim={simPct(item.sim)} />}
             />
           </View>
         )}
@@ -386,12 +387,15 @@ function Fact({ label, value, onPress }: { label: string; value: string; onPress
   );
 }
 
-function SimilarCard({ p, affinity }: { p: Perfume; affinity: number }) {
+function SimilarCard({ p, sim }: { p: Perfume; sim: number }) {
   return (
     <Tap style={styles.sim} onPress={() => router.push(`/parfum/${p.id}`)} scaleTo={0.96}>
       <View style={[styles.simArt, { backgroundColor: artBg(p, 0.86) }]}>
         <PerfumeArt perfume={p} size={110} photoSize={140} />
-        <AffinityPill value={affinity} style={styles.simPct} />
+      </View>
+      <View style={styles.simPct}>
+        <Text style={styles.simPctValue}>{sim}&#8239;%</Text>
+        <Text style={styles.simPctLabel}>Ressemblance</Text>
       </View>
       <Text style={styles.simName} numberOfLines={2}>
         {p.name}
@@ -408,8 +412,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     paddingBottom: 18,
-    borderBottomLeftRadius: 34,
-    borderBottomRightRadius: 34,
     overflow: 'hidden',
   },
   affinity: {
@@ -468,14 +470,13 @@ const styles = StyleSheet.create({
   accordTrack: {
     backgroundColor: colors.surface,
     marginBottom: 7,
-    borderRadius: 10,
+    borderRadius: 0,
     overflow: 'hidden',
   },
   accordBar: {
     height: 34,
     justifyContent: 'center',
     paddingHorizontal: 14,
-    borderRadius: 10,
   },
   accordText: { fontFamily: fonts.sansMedium, fontSize: 13.5 },
   nez: { marginBottom: 16, paddingHorizontal: 4 },
@@ -638,10 +639,21 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   simPct: {
-    position: 'absolute',
-    top: 8,
-    left: 8,
-    backgroundColor: 'rgba(255,255,255,0.9)',
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+    marginTop: 10,
+    paddingBottom: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
+  simPctValue: { fontFamily: fonts.displayLight, fontSize: 19, color: colors.ink },
+  simPctLabel: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 8.5,
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
+    color: colors.muted,
   },
   simName: {
     fontFamily: fonts.display,

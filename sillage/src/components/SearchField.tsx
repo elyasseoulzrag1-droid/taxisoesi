@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, fonts, softShadow } from '../lib/theme';
+import { colors, fonts } from '../lib/theme';
 import { Icon } from './Icon';
 
 export function SearchField({
@@ -44,12 +44,10 @@ const styles = StyleSheet.create({
   box: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: 16,
+    backgroundColor: colors.surface,
     paddingHorizontal: 16,
-    height: 50,
+    height: 48,
     gap: 10,
-    ...softShadow,
   },
   input: {
     flex: 1,

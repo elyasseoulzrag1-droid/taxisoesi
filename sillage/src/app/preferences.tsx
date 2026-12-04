@@ -48,7 +48,7 @@ export default function Preferences() {
             style={{
               alignItems: 'center',
               backgroundColor: colors.card,
-              borderRadius: 22,
+              borderRadius: 0,
               paddingVertical: 4,
             }}
           >

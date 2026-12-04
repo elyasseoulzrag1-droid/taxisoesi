@@ -1,39 +1,39 @@
 import { Platform } from 'react-native';
 
 /**
- * Identite visuelle de Sillage : ivoire, encre chaude, touche champagne.
- * Une seule famille de fonds (ivoire pour les ecrans, blanc pour les cartes) pour un rendu calme et coherent.
- * Le layering garde sa propre charte noir et blanc (src/app/layering.tsx).
+ * Identite visuelle de Sillage : noir et blanc de maison de parfum, la couleur reservee aux matieres
+ * (notes, accords, familles, flacons). Blanc pur pour les ecrans, gris perle pour les bandeaux,
+ * noir profond pour les sections fortes (profil d'odeurs, dressing).
  */
 export const colors = {
   /** Fond des ecrans. */
-  bg: '#FAF8F5',
+  bg: '#FFFFFF',
   /** Cartes et feuilles. */
   card: '#FFFFFF',
-  /** Puces, champs, pistes de jauge. */
-  surface: '#F2EEE8',
-  surfaceAlt: '#E9E3DA',
-  ink: '#1C1915',
-  inkSoft: '#4B453E',
-  muted: '#8F877D',
-  faint: '#C5BDB2',
-  line: '#ECE6DD',
+  /** Bandeaux, puces, champs, pistes de jauge. */
+  surface: '#F3F3F3',
+  surfaceAlt: '#E9E9E9',
+  ink: '#111111',
+  inkSoft: '#3D3D3D',
+  muted: '#8A8A8A',
+  faint: '#C8C8C8',
+  line: '#E6E6E6',
   /** Sections sombres (profil, dressing). */
-  dark: '#221D19',
-  darkSoft: '#2E2823',
-  darkLine: '#4A423B',
-  onDark: '#F6F1EA',
-  onDarkMuted: '#ADA398',
-  /** Accent : champagne. */
-  champagne: '#B08A5A',
-  accent: '#B08A5A',
-  accentSoft: '#F3EADD',
-  like: '#DCEFE5',
-  likeStrong: '#3E8C68',
-  nope: '#F3DEDB',
-  nopeStrong: '#B5544B',
-  test: '#F1E6CC',
-  testStrong: '#A07D3B',
+  dark: '#141414',
+  darkSoft: '#202020',
+  darkLine: '#363636',
+  onDark: '#FFFFFF',
+  onDarkMuted: '#9C9C9C',
+  /** Accent : l'encre elle-meme (les touches de couleur viennent des notes et des accords). */
+  champagne: '#111111',
+  accent: '#111111',
+  accentSoft: '#F3F3F3',
+  like: '#E4F1EA',
+  likeStrong: '#2F7D57',
+  nope: '#F5E3E1',
+  nopeStrong: '#B23A32',
+  test: '#F4ECD9',
+  testStrong: '#9A7630',
   white: '#FFFFFF',
 };
 
@@ -47,8 +47,8 @@ export const fonts = {
   sansMedium: 'Jost_500Medium',
 };
 
-/** Angles nets : cartes a peine arrondies, boutons rectangulaires. */
-export const radius = { card: 4, tile: 3, button: 2, pill: 999, sheet: 14 };
+/** Angles vifs : cartes, boutons et feuilles a angle droit, comme un etui de flacon. */
+export const radius = { card: 0, tile: 0, button: 0, pill: 999, sheet: 0 };
 
 /** Marges horizontales des ecrans. */
 export const gutter = 20;
@@ -59,31 +59,22 @@ export const caps = {
   fontSize: 11.5,
   letterSpacing: 2.2,
   textTransform: 'uppercase' as const,
-  color: '#1C1915',
+  color: '#111111',
 };
 
 export const shadow = Platform.select({
-  web: { boxShadow: '0 10px 30px rgba(44,32,20,0.10)' } as object,
+  web: { boxShadow: '0 8px 28px rgba(0,0,0,0.08)' } as object,
   default: {
-    shadowColor: '#2C2014',
-    shadowOpacity: 0.1,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 5,
+    shadowColor: '#000000',
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
   },
 }) as object;
 
-/** Ombre legere des cartes de liste. */
-export const softShadow = Platform.select({
-  web: { boxShadow: '0 2px 12px rgba(44,32,20,0.06)' } as object,
-  default: {
-    shadowColor: '#2C2014',
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
-}) as object;
+/** Les cartes de liste restent a plat : un filet suffit. */
+export const softShadow = {} as object;
 
 /** Melange une couleur hex avec du blanc (t=0 couleur pure, t=1 blanc). */
 export function tint(hex: string, t: number): string {
